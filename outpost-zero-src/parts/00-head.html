@@ -131,6 +131,7 @@ h2{font-family:var(--display);font-weight:400;font-size:clamp(36px,7vw,56px);lin
 @media (max-width:520px){.binds{grid-template-columns:1fr auto}.binds button.bk.alt2{display:none}.binds button.bk{min-width:96px}}
 .sticks{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 6px}
 input.txt.code{flex:1;min-width:200px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+#loView{width:100%;aspect-ratio:720/300;display:block;margin-bottom:12px;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.09),rgba(0,0,0,.28));border:1px solid var(--line)}
 #wsView{width:100%;aspect-ratio:720/380;display:block;background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.08),rgba(0,0,0,.25));border:1px solid var(--line)}
 .wslist{display:grid;gap:6px;margin-top:6px}
 .wslist .it{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
@@ -360,6 +361,7 @@ label.set input[type=checkbox]{accent-color:var(--signal);width:16px;height:16px
         <div id="loKitEdit" hidden></div>
       </div>
       <div>
+        <canvas id="loView" width="720" height="300" aria-label="Your gun wearing its skin, next to a big block of the skin"></canvas>
         <div class="gunhead" id="loName"></div>
         <div class="gunsub" id="loSub"></div>
         <div class="statbars" id="loStats"></div>

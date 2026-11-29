@@ -136,6 +136,7 @@ h2{font-family:var(--display);font-weight:400;font-size:clamp(36px,7vw,56px);lin
 @media (max-width:520px){.binds{grid-template-columns:1fr auto}.binds button.bk.alt2{display:none}.binds button.bk{min-width:96px}}
 .sticks{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 6px}
 input.txt.code{flex:1;min-width:200px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+#loView{width:100%;aspect-ratio:720/300;display:block;margin-bottom:12px;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.09),rgba(0,0,0,.28));border:1px solid var(--line)}
 #wsView{width:100%;aspect-ratio:720/380;display:block;background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.08),rgba(0,0,0,.25));border:1px solid var(--line)}
 .wslist{display:grid;gap:6px;margin-top:6px}
 .wslist .it{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
@@ -365,6 +366,7 @@ label.set input[type=checkbox]{accent-color:var(--signal);width:16px;height:16px
         <div id="loKitEdit" hidden></div>
       </div>
       <div>
+        <canvas id="loView" width="720" height="300" aria-label="Your gun wearing its skin, next to a big block of the skin"></canvas>
         <div class="gunhead" id="loName"></div>
         <div class="gunsub" id="loSub"></div>
         <div class="statbars" id="loStats"></div>
@@ -5919,6 +5921,7 @@ function renderLoadout() {
     return `<div class="sb"><span>${label}</span><span class="tr">${bars}</span><span>${txt}</span></div>`;
   }).join('');
   $('loNote').textContent = loReturn === 'bench' ? (G.mode === 'net' ? 'The match keeps going while you work, so pick a quiet spot.' : 'The game is paused while you work.') : G.mode === 'net' && G.playing ? 'Changes take effect the next time you spawn.' : 'Green is better than this gun with no mods, red is worse. Skins only change the look.';
+  lvShow();
 }
 
 /* ---------- joining ---------- */
@@ -6250,6 +6253,55 @@ $('wsImport').addEventListener('click', () => {
   $('wsPaste').value = ''; wsRender();
 });
 addEventListener('keydown', e => { if (e.code === 'Escape' && !$('workshop').hidden && !typing(e.target)) closeWorkshop(); });
+
+
+/* ---------- loadout preview: the gun wearing its skin, beside a big block of the skin ---------- */
+let lvR = null, lvScene, lvCam, lvGun = null, lvBlock = null, lvLoop = false, lvSpin = 0, lvKey = '';
+const lvBlockGeo = new THREE.BoxGeometry(1, 1, 1);
+function lvInit() {
+  if (lvR) return true;
+  try {
+    lvR = new THREE.WebGLRenderer({ canvas: $('loView'), antialias: true, alpha: true });
+    lvR.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    lvR.toneMapping = renderer.toneMapping; lvR.toneMappingExposure = renderer.toneMappingExposure; lvR.outputEncoding = renderer.outputEncoding;
+  } catch (e) { lvR = null; $('loView').hidden = true; return false; }
+  lvScene = new THREE.Scene();
+  lvScene.add(new THREE.HemisphereLight(0xffffff, 0x40464c, 0.9));
+  const l = new THREE.DirectionalLight(0xffffff, 0.95); l.position.set(2, 3, 3); lvScene.add(l);
+  const l2 = new THREE.DirectionalLight(0xbfd4ff, 0.35); l2.position.set(-2, 1, -2); lvScene.add(l2);
+  lvCam = new THREE.PerspectiveCamera(30, 720 / 300, 0.1, 30); lvCam.position.set(0.2, 0.45, 3.7); lvCam.lookAt(0.2, -0.02, 0);
+  return true;
+}
+function lvShow() {
+  if (!lvInit()) return;
+  const sl = loadout[loSlot], key = `${sl.id}|${sl.skin}|${JSON.stringify(sl.att)}`;
+  if (key !== lvKey) {
+    lvKey = key;
+    if (lvGun) { lvScene.remove(lvGun.pivot); disposeGunModel(lvGun); lvGun = null; }
+    lvGun = makeGunModel(sl.id, sl.att, sl.skin, true);
+    const g = lvGun.group; g.scale.setScalar(1); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
+    const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    g.position.sub(c);
+    const pivot = new THREE.Group(); pivot.add(g); lvScene.add(pivot); lvGun.pivot = pivot;
+    pivot.scale.setScalar(2.5 / Math.max(size.z, .3)); pivot.position.set(-0.75, 0, 0);
+    // the block: the skin's own material, or the gun's own colours for Factory
+    const sk = skinMats(sl.skin), mat = sk ? sk.metal : gm(GUNS[sl.id].shape.furn || 0x2c2f33, 20, 0x333333);
+    if (!lvBlock) { lvBlock = new THREE.Mesh(lvBlockGeo, mat); lvScene.add(lvBlock); } else lvBlock.material = mat;
+    lvBlock.position.set(1.6, 0, 0); lvBlock.scale.setScalar(1.15);
+  }
+  if (!lvLoop) { lvLoop = true; requestAnimationFrame(lvFrame); }
+}
+function lvFrame() {
+  if (!lvLoop) return;
+  if ($('loadout').hidden) { lvLoop = false; if (lvGun) { lvScene.remove(lvGun.pivot); disposeGunModel(lvGun); lvGun = null; } lvKey = ''; return; }
+  requestAnimationFrame(lvFrame);
+  const cv = $('loView'), w = cv.clientWidth, h = cv.clientHeight, pr = lvR.getPixelRatio();
+  if (w && h && (cv.width !== Math.round(w * pr) || cv.height !== Math.round(h * pr))) { lvR.setSize(w, h, false); lvCam.aspect = w / h; lvCam.updateProjectionMatrix(); }
+  lvSpin += 0.007;
+  if (lvGun) { lvGun.pivot.rotation.y = Math.PI / 2 + Math.sin(lvSpin) * 0.55; lvGun.pivot.rotation.x = Math.sin(lvSpin * 0.7) * 0.07; }
+  if (lvBlock) { lvBlock.rotation.y = lvSpin * 0.8 + 0.6; lvBlock.rotation.x = 0.42; }
+  lvR.render(lvScene, lvCam);
+}
 
 })();
 </script>
