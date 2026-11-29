@@ -144,6 +144,7 @@ function hostHandle(id, m) {
     } else if (HS.vehOwner.get(i) === id) { HS.vehOwner.delete(i); hostBroadcast({ t: 'veh', v: i, on: 0, by: id, x: +m.x || 0, z: +m.z || 0, y: +m.y || 0 }); }
   }
   else if (m.t === 'plate' && HS.state === 'match' && p.alive && HS.rules.kind === 'br') p.armor = Math.min(150, p.armor + 50);
+  else if (m.t === 'nade' && HS.state === 'match' && Array.isArray(m.p) && m.p.length === 3 && ['frag', 'semtex', 'smoke', 'stun'].includes(m.k)) hostBroadcast({ t: 'nade', id, k: m.k, p: m.p.map(v => +v || 0) }, id);
   else if (m.t === 'ping') Net.sendTo(id, { t: 'pong', n: m.n });
   else if (m.t === 'shot' && HS.state === 'match' && p.alive) { hostBroadcast({ t: 'shot', id, a: m.a, b: m.b, s: m.s, q: m.q }, id); }
   else if (m.t === 'open' && HS.state === 'match' && p.alive) {
@@ -230,6 +231,7 @@ function clientHandle(m) {
       break;
     }
     case 'crate': { const c = crates[m.c]; if (c && G.mode === 'net') openCrate(c, m.by === MP.me ? 'me' : 'other'); break; }
+    case 'nade': if (G.mode === 'net' && m.id !== MP.me) detonate(m.k, new THREE.Vector3(...m.p), false); break;
     case 'shot': {
       if (G.mode !== 'net' || m.id === MP.me) break;
       const a = new THREE.Vector3(...m.a), b = new THREE.Vector3(...m.b);

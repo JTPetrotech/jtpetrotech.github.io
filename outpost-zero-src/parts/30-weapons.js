@@ -650,4 +650,4 @@ let loadout = (() => {
   const s = store.get('loadout', null) || [];
   return [cleanSlot(s[0], 'vk7'), cleanSlot(s[1], 'longshot')];
 })();
-function saveLoadout() { store.set('loadout', loadout); }
+function saveLoadout() { store.set('loadout', loadout); if (typeof saveLoadoutSets === 'function') saveLoadoutSets(); }

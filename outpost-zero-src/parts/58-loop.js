@@ -6,6 +6,7 @@ function update(dt) {
   runTimers();
   const input = !G.paused && !G.over;
   const { scoped, spdH } = updatePlayer(dt, input);
+  updateNades(dt);
   if (G.mode === 'bots') updateOffline(dt);
   else if (G.mode === 'net') updateNet(dt);
   if (!P.alive && G.spec) spectateCam(G.spec);
@@ -32,6 +33,8 @@ const ACTIONS = [
   ['gun1', 'Digit1', 'Gun 1', ['Digit1', '']],
   ['gun2', 'Digit2', 'Gun 2', ['Digit2', '']],
   ['plate', 'Digit4', 'Armor plate (hold for more)', ['Digit4', '']],
+  ['lethal', 'KeyG', 'Throw lethal (grenade)', ['KeyG', '']],
+  ['tactical', 'KeyT', 'Throw tactical (smoke, stun)', ['KeyT', '']],
   ['swap', 'SwapGun', 'Switch gun', ['KeyQ', '']],
   ['board', 'Tab', 'Scoreboard', ['Tab', '']],
 ];
@@ -95,6 +98,8 @@ function pressAction(canon, down) {
   else keys[canon] = down;
   if (!down || !G.playing || G.paused || G.over) return;
   if (canon === 'KeyR') startReload();
+  if (canon === 'KeyG') throwGear('lethal');
+  if (canon === 'KeyT') throwGear('tactical');
   if (canon === 'Digit1') swapTo(0); if (canon === 'Digit2') swapTo(1);
   if (canon === 'SwapGun') swapTo(1 - cur);
   if (canon === 'KeyC') crouchPress();

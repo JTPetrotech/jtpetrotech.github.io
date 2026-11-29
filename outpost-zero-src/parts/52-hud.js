@@ -75,8 +75,12 @@ function updateHUD(dt, scoped, spdH) {
   drawCompass();
   const rb = $('reloadbar');
   rb.hidden = !reloading && !P.plating;
-  if (P.plating) rb.firstChild.style.width = clamp(100 * P.plateT / PLATE_TIME, 0, 100) + '%';
-  else if (reloading) rb.firstChild.style.width = clamp(100 * (1 - (reloadEnd - G.time) / s.reload), 0, 100) + '%';
+  if (P.plating) rb.firstChild.style.width = clamp(100 * P.plateT / plateTime(), 0, 100) + '%';
+  else if (reloading) rb.firstChild.style.width = clamp(100 * (1 - (reloadEnd - G.time) / reloadDur), 0, 100) + '%';
+  // grenades left, and the white-out from a stun
+  const L = loadouts[activeLo], gk = id => padUsing ? `<kbd>${escHtml(padLabel(id))}</kbd>` : bindKbd(id);
+  setText('gear', `${gk('lethal')} ${LETHALS[L.lethal].name.toUpperCase()} ×${gear.lethal} &nbsp; ${gk('tactical')} ${TACTICALS[L.tactical].name.toUpperCase()} ×${gear.tactical}`);
+  $('stunfx').style.opacity = P.stunT > 0 ? Math.min(1, P.stunT / 1.2) : 0;
   toastTimer -= dt; $('toast').style.opacity = toastTimer > 0 ? 1 : 0;
   hitTimer -= dt; $('hit').style.opacity = hitTimer > 0 ? 1 : 0;
   vignT -= dt; $('vign').style.opacity = Math.max(0, vignT * 2.5) + (P.alive && P.hp < 35 ? (35 - P.hp) / 50 : 0);

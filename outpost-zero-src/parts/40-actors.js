@@ -44,6 +44,7 @@ function hasLOS(a, b) {
     const px = a.x + dx * t - c.x, pz = a.z + dz * t - c.z;
     if (px * px + pz * pz < c.r * c.r) return false;
   }
+  if (smokes.length && smokeBlocks(a, b)) return false;
   return true;
 }
 function randomClear(cx, cz, rad, r = 1) {
@@ -423,7 +424,7 @@ class Bot {
     const consider = (t) => {
       if (!tAlive(t) || t.team === this.team) return;
       const p = tPos(t), d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
-      if (d > (t.isPlayer && P.crouch ? range * 0.75 : range)) return;
+      if (d > range * (t.isPlayer && P.crouch ? 0.75 : 1) * (t.isPlayer && perkOn('ghost') ? 0.6 : 1)) return;
       best.push([d, t]);
     };
     consider(PL);
@@ -436,6 +437,7 @@ class Bot {
       if (!(fdot > 0.05 || d < 14 || this.alert > 0 || t === this.target)) continue;
       if (hasLOS(_a.set(this.pos.x, this.feet + 1.85, this.pos.z), _b.set(p.x, tHead(t), p.z))) {
         if (this.target !== t) this.seenFor = Math.min(this.seenFor, this.reaction * 0.5);
+        if (this.target !== t && t.isPlayer && perkOn('coldblood')) this.seenFor = -this.reaction * 0.7;
         this.target = t; this.canSee = true; return;
       }
     }
@@ -456,6 +458,8 @@ class Bot {
       this.rb.group.position.set(this.pos.x, this.feet, this.pos.z); this.rb.group.rotation.y = this.yaw;
       return;
     }
+    // dazed by a stun grenade: stagger in place, no shooting
+    if (this.stunT > 0) { this.stunT -= dt; this.rb.group.rotation.y = this.yaw + Math.sin(G.time * 9) * .2; this.cool = Math.max(this.cool, .4); return; }
     this.scanT -= dt;
     if (this.scanT <= 0) { this.scanT = R(.18, .32); this.scan(); }
     const t = this.target && tAlive(this.target) ? this.target : null;

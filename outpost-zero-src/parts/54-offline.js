@@ -5,7 +5,7 @@ const OFF = { score: [], respawnAt: 0, endAt: 0, place: 0, teams: 0, killer: '' 
 const BR_DROP = 70;
 
 function clearBots() { bots.forEach(b => b.remove()); bots = []; }
-function clearOffline() { clearBots(); clearLoot(); clearCrates(); clearVehicles(); clearFx(); G.timers = []; G.spec = null; }
+function clearOffline() { clearNades(); clearBots(); clearLoot(); clearCrates(); clearVehicles(); clearFx(); G.timers = []; G.spec = null; }
 function resetPlayer(x, z, drop) {
   if (P.veh) { P.veh.driver = null; P.veh.speed = 0; P.veh = null; stopEngine(); }
   P.pos.set(x, 0, z); P.feet = groundAt(x, z, 999) + (drop || 0); P.vel.set(0, 0, 0); P.vy = 0; P.drop = !!drop;
@@ -85,6 +85,7 @@ function onBotKilled(b, src, head) {
   const ru = G.rules;
   if (src && src.isPlayer) {
     G.stats.kills++; if (head) G.stats.heads++;
+    if (perkOn('scavenger')) { guns.forEach(g => g.reserveLeft = Math.min(g.s.reserve * 2, g.reserveLeft + g.s.mag)); if (ru.kind === 'br' && P.plates < MAX_PLATES && Math.random() < .5) P.plates++; toast('+ SCAVENGED'); }
     beep(880, .12, .14, 'triangle'); beep(1320, .1, .1, 'triangle', .06);
   } else if (src && src !== 'zone') src.k++;
   feed(src === 'zone' ? `${tagHtml(b.name, b.team)} lost to the zone` : `${tagHtml(nameOfSrc(src), teamOfSrc(src))} → ${tagHtml(b.name, b.team)}${head ? ' · headshot' : ''}`);
@@ -129,7 +130,7 @@ function updateOffline(dt) {
   for (const b of bots) if (!b.dead) b.update(dt);
   if (G.rules.kind === 'br') {
     zoneTick(dt);
-    if (zoneDraw() && P.alive) { hurt(zoneDps() * dt, null, 'zone'); if (Math.random() < dt * 2) toast('OUTSIDE THE ZONE'); }
+    if (zoneDraw() && P.alive) { hurt(zoneDps() * dt * (perkOn('hardened') ? 0.5 : 1), null, 'zone'); if (Math.random() < dt * 2) toast('OUTSIDE THE ZONE'); }
     if (G.spec && G.spec.dead) { G.spec = bots.find(b => !b.dead && b.team === PL.team) || null; }
   } else if (!G.over && G.time >= OFF.endAt) {
     G.over = true;
@@ -137,7 +138,7 @@ function updateOffline(dt) {
     afterTimer(.5, () => endOffline(mine));
   }
   updateLoot(dt); updateCrates(dt);
-  if (P.alive && G.time - P.lastHurt > 4.5 && P.hp < 100) P.hp = Math.min(100, P.hp + 22 * dt);
+  if (P.alive && G.time - P.lastHurt > (perkOn('quickfix') ? 2.5 : 4.5) && P.hp < 100) P.hp = Math.min(100, P.hp + (perkOn('quickfix') ? 40 : 22) * dt);
 }
 function ffaRank() { const mine = G.stats.kills; return 1 + bots.filter(b => b.k > mine).length; }
 function botsView() {

@@ -142,6 +142,17 @@ input.txt.code{flex:1;min-width:200px;font-family:ui-monospace,Consolas,monospac
 .colors label{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:13px}
 .colors input[type=color]{width:42px;height:30px;padding:0;border:1px solid var(--line2);background:none;cursor:pointer}
 .swc{width:24px;height:24px;display:inline-block;border:1px solid rgba(255,255,255,.25);vertical-align:middle}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.presets button{font-family:var(--display);font-size:18px;letter-spacing:.06em;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--dim);padding:7px 14px 5px;cursor:pointer;text-align:left}
+.presets button small{display:block;font-family:var(--body);font-size:11px;letter-spacing:0;color:var(--dim)}
+.presets button.on{border-color:var(--signal);color:var(--text);background:rgba(255,181,71,.12)}
+.presetbar{margin-bottom:4px}
+.kitcard{margin-top:14px;padding:10px 12px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px;color:var(--dim);line-height:1.6}
+.kitcard b{color:var(--text);font-weight:600}
+.perkcol{margin-bottom:10px}
+#gear{margin-top:6px;font-size:13px;letter-spacing:.06em;color:var(--text);text-shadow:0 1px 2px #000}
+#gear kbd{font-size:11px;padding:1px 5px;margin-right:2px}
+#stunfx{inset:0;background:radial-gradient(ellipse at center,rgba(255,255,255,.95),rgba(255,255,255,.75));opacity:0;pointer-events:none}
 .keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px 16px;margin:14px 0 4px;font-size:13px;color:var(--dim)}
 .keys div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 kbd{font-family:var(--display);font-size:14px;min-width:22px;text-align:center;padding:2px 6px;border:1px solid var(--line);border-bottom-width:2px;color:var(--text);background:rgba(255,255,255,.04)}
@@ -214,6 +225,7 @@ label.set input[type=checkbox]{accent-color:var(--signal);width:16px;height:16px
 <div id="hud" hidden>
   <div id="zonetint" class="hud"></div>
   <div id="vign" class="hud"></div>
+  <div id="stunfx" class="hud"></div>
   <div id="dmg" class="hud"></div>
   <div id="scope" class="hud" hidden>
     <div class="glass"></div>
@@ -245,6 +257,7 @@ label.set input[type=checkbox]{accent-color:var(--signal);width:16px;height:16px
     <div class="w" id="wname">VK-7</div>
     <div class="a" id="watt"></div>
     <div id="slots"><span id="slot0">1</span><span id="slot1">2</span></div>
+    <div id="gear"></div>
   </div>
   <div id="board" class="hud" hidden></div>
 </div>
@@ -332,18 +345,25 @@ label.set input[type=checkbox]{accent-color:var(--signal);width:16px;height:16px
 <!-- loadout -->
 <div class="ov" id="loadout" hidden>
   <div class="card wide">
-    <div class="eyebrow" id="loEye">Loadout · two guns, mods and a skin on each</div>
-    <div class="tabs" id="loTabs"><button data-s="0">Slot 1</button><button data-s="1">Slot 2</button></div>
+    <div class="eyebrow" id="loEye">Loadouts · name them, then pick the one you drop in with</div>
+    <div class="presets" id="loPresets"></div>
+    <div class="row presetbar"><label class="set" for="loPresetName">Name <input class="txt" id="loPresetName" maxlength="18" autocomplete="off" spellcheck="false"></label>
+      <button class="link" id="loPresetNew">+ New loadout</button><button class="link" id="loPresetDel">Delete this loadout</button></div>
+    <div class="tabs" id="loTabs"><button data-s="0">Primary</button><button data-s="1">Secondary</button><button data-s="kit">Perks &amp; gear</button></div>
     <div class="lo">
       <div>
-        <div class="guns" id="loGuns"></div>
-        <div class="sec" id="loAtts"></div>
-        <div class="attrow"><div class="k">SKIN</div><div class="skins" id="loSkins"></div></div>
+        <div id="loGunEdit">
+          <div class="guns" id="loGuns"></div>
+          <div class="sec" id="loAtts"></div>
+          <div class="attrow"><div class="k">SKIN</div><div class="skins" id="loSkins"></div></div>
+        </div>
+        <div id="loKitEdit" hidden></div>
       </div>
       <div>
         <div class="gunhead" id="loName"></div>
         <div class="gunsub" id="loSub"></div>
         <div class="statbars" id="loStats"></div>
+        <div class="kitcard" id="loKit"></div>
         <div class="note" id="loNote"></div>
         <div class="row sec"><button class="go" id="loDone">Done</button><button class="link" id="loReset">Reset this gun's mods</button><button class="link" id="loDesign">Design your own gun or skin</button></div>
       </div>

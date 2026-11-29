@@ -68,6 +68,8 @@ const PAD_ACTS = [
   ['use', 'Reload · use · drive', ['b2', '']],
   ['swap', 'Switch gun', ['b3', 'b13']],
   ['plate', 'Armor plate', ['b12', '']],
+  ['lethal', 'Throw lethal', ['b15', '']],
+  ['tactical', 'Throw tactical', ['b14', '']],
   ['sprint', 'Sprint · tactical sprint', ['b10', '']],
   ['steady', 'Steady scope', ['b11', '']],
   ['board', 'Scoreboard', ['b8', '']],
@@ -226,7 +228,7 @@ function padFrame(now) {
   if (!G.playing || G.paused || G.over || !P.alive) { if (padHeld.size || padMouseL || padMouseR || padDrive.on) padRelease(); padSnapT = 0; return; }
 
   // move: analog through padMove; the d-pad left/right still strafes
-  padMove.x = mx + padVal(gp, 15) - padVal(gp, 14); padMove.y = -my;
+  padMove.x = mx; padMove.y = -my;
   const fwd = padMove.y > 0.5;
   if (A.sprint.edge) { padSprint = true; sprintTap(); }
   if (!fwd) padSprint = false;
@@ -255,6 +257,8 @@ function padFrame(now) {
   // use whatever is in front of you, otherwise reload
   if (A.use.edge) { if (P.veh || findInteract()) interact(); else startReload(); }
   if (!P.veh && A.swap.edge) swapTo(1 - cur);
+  if (A.lethal.edge) throwGear('lethal');
+  if (A.tactical.edge) throwGear('tactical');
 
   // look: an expo curve for fine aim near the centre, a turn boost when the
   // stick is held right over, slower while aiming down the sights

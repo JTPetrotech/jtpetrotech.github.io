@@ -88,7 +88,8 @@ function renderLegend() {
     `${k('board')} Scoreboard`,
     `<kbd>Esc</kbd> Pause · change loadout`,
     `${k('plate')} Armor plate · double-tap ${k('sprint')} tactical sprint · ${k('crouch')} while sprinting slides`,
-    `<kbd>Controller</kbd> ${['fire', 'aim', 'jump', 'crouch', 'use', 'swap', 'plate'].map(id => escHtml(padLabel(id)) + ' ' + PAD_ACTS.find(a => a[0] === id)[1].split(' ·')[0].toLowerCase()).join(' · ')} · Start pause`,
+    `${k('lethal')} Throw lethal · ${k('tactical')} Throw tactical (pick them in Loadouts)`,
+    `<kbd>Controller</kbd> ${['fire', 'aim', 'jump', 'crouch', 'use', 'swap', 'plate', 'lethal', 'tactical'].map(id => escHtml(padLabel(id)) + ' ' + PAD_ACTS.find(a => a[0] === id)[1].split(' ·')[0].toLowerCase()).join(' · ')} · Start pause`,
   ].map(h => `<div>${h}</div>`).join('');
 }
 function renderBinds(waitId, waitSlot) {
@@ -184,10 +185,10 @@ $('endMenu').addEventListener('click', () => { if (G.mode === 'net' || Net.peer)
 $('play').addEventListener('click', startOfflineGame);
 
 /* ---------- loadout ---------- */
-let loSlot = 0, loReturn = 'menu';
+let loSlot = 0, loReturn = 'menu', loKit = false;
 function openLoadout(from) {
   loReturn = from; showOnly('loadout');
-  $('loEye').textContent = from === 'bench' ? 'Workbench · swap guns, change scopes and mods, pick a skin' : 'Loadout · two guns, mods and a skin on each';
+  $('loEye').textContent = from === 'bench' ? 'Workbench · switch loadout, swap guns, change scopes, mods and skins' : 'Loadouts · name them, then pick the one you drop in with';
   $('loDone').textContent = from === 'bench' ? 'Done · back to the fight' : 'Done';
   renderLoadout();
 }
@@ -217,7 +218,26 @@ function closeBench() {
 $('openLoadout').addEventListener('click', () => openLoadout('menu'));
 $('lobbyLoadout').addEventListener('click', () => openLoadout('lobby'));
 $('pauseLoadout').addEventListener('click', () => openLoadout('pause'));
-$('loTabs').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; loSlot = +b.dataset.s; renderLoadout(); });
+$('loTabs').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; loKit = b.dataset.s === 'kit'; if (!loKit) loSlot = +b.dataset.s; renderLoadout(); });
+// named loadouts: pick, rename, add, delete
+$('loPresets').addEventListener('click', e => { const b = e.target.closest('button[data-lp]'); if (!b) return; setActiveLoadout(+b.dataset.lp); loSlot = Math.min(loSlot, 1); renderLoadout(); });
+$('loPresetName').addEventListener('input', e => { loadouts[activeLo].n = e.target.value.replace(/[^\w .\-!'#]/g, '').slice(0, 18); saveLoadoutSets(); renderPresets(); });
+$('loPresetName').addEventListener('change', e => { if (!loadouts[activeLo].n.trim()) { loadouts[activeLo].n = 'Loadout ' + (activeLo + 1); saveLoadoutSets(); renderLoadout(); } });
+$('loPresetNew').addEventListener('click', () => { if (!newLoadout()) { $('loNote').textContent = 'You can keep six loadouts. Delete one to make room.'; return; } renderLoadout(); $('loPresetName').focus(); $('loPresetName').select(); });
+$('loPresetDel').addEventListener('click', () => { if (!deleteLoadout()) { $('loNote').textContent = 'You need at least one loadout.'; return; } renderLoadout(); });
+$('loKitEdit').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const L = loadouts[activeLo];
+  if (b.dataset.perk) { L.perks[+b.dataset.tier] = b.dataset.perk; }
+  else if (b.dataset.lethal) L.lethal = b.dataset.lethal; else if (b.dataset.tactical) L.tactical = b.dataset.tactical; else return;
+  saveLoadoutSets(); renderLoadout();
+});
+function renderPresets() {
+  $('loPresets').innerHTML = loadouts.map((L, i) => `<button data-lp="${i}" class="${i === activeLo ? 'on' : ''}">${escHtml(L.n)}<small>${escHtml(GUNS[L.slots[0].id].name)} · ${escHtml(GUNS[L.slots[1].id].name)}</small></button>`).join('');
+}
+function kitHtml(L) {
+  return `<b>${escHtml(L.n)}</b><br>Primary <b>${escHtml(GUNS[L.slots[0].id].name)}</b> · Secondary <b>${escHtml(GUNS[L.slots[1].id].name)}</b><br>`
+    + `Perks <b>${L.perks.map(p => PERKS[p].name).join(' · ')}</b><br>Lethal <b>${LETHALS[L.lethal].name}</b> · Tactical <b>${TACTICALS[L.tactical].name}</b>`;
+}
 $('loGuns').addEventListener('click', e => {
   const b = e.target.closest('button[data-g]'); if (!b) return;
   if (loadout[loSlot].id !== b.dataset.g) loadout[loSlot] = { id: b.dataset.g, att: defaultAtt(b.dataset.g), skin: loadout[loSlot].skin || 'factory' };
@@ -241,9 +261,19 @@ $('loDone').addEventListener('click', () => {
 });
 function renderLoadout() {
   const sl = loadout[loSlot], id = sl.id;
+  renderPresets();
+  const LP = loadouts[activeLo];
+  if (document.activeElement !== $('loPresetName')) $('loPresetName').value = LP.n;
+  $('loGunEdit').hidden = loKit; $('loKitEdit').hidden = !loKit; $('loStats').hidden = loKit;
+  $('loKit').innerHTML = kitHtml(LP);
+  if (loKit) $('loKitEdit').innerHTML = ['Perk 1', 'Perk 2', 'Perk 3'].map((t, i) => `<div class="attrow perkcol"><div class="k">${t.toUpperCase()}</div><div><div class="chips">${PERK_TIERS[i].map(p => `<button data-perk="${p}" data-tier="${i}" class="${LP.perks[i] === p ? 'on' : ''}"><b>${PERKS[p].name}</b>${PERKS[p].desc}</button>`).join('')}</div></div></div>`).join('')
+    + `<div class="attrow"><div class="k">LETHAL</div><div><div class="chips">${Object.entries(LETHALS).map(([k, d]) => `<button data-lethal="${k}" class="${LP.lethal === k ? 'on' : ''}"><b>${d.name}</b>${d.desc}</button>`).join('')}</div></div></div>`
+    + `<div class="attrow"><div class="k">TACTICAL</div><div><div class="chips">${Object.entries(TACTICALS).map(([k, d]) => `<button data-tactical="${k}" class="${LP.tactical === k ? 'on' : ''}"><b>${d.name}</b>${d.desc}</button>`).join('')}</div></div></div>`;
   for (const b of $('loTabs').children) {
     const s = +b.dataset.s; b.classList.toggle('on', s === loSlot);
-    b.textContent = `Slot ${s + 1} · ${GUNS[loadout[s].id].name}`;
+    if (b.dataset.s === 'kit') { b.classList.toggle('on', loKit); continue; }
+    b.classList.toggle('on', !loKit && s === loSlot);
+    b.textContent = `${s ? 'Secondary' : 'Primary'} · ${GUNS[loadout[s].id].name}`;
   }
   $('loGuns').innerHTML = loadoutGunIds().map(g => `<button data-g="${g}" class="${g === id ? 'on' : ''}"><b>${escHtml(GUNS[g].name)}</b>${escHtml(GUNS[g].cls)}</button>`).join('');
   $('loAtts').innerHTML = MOD_CATS.map(([cat, label]) => {

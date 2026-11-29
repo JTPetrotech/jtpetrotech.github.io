@@ -7,7 +7,7 @@ if (!DIFF[G.diff]) G.diff = 'normal';
 const P = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, feet: 0, yaw: 0, pitch: 0, onGround: false, crouch: false, eye: 1.65,
   hp: 100, armor: 0, plates: 2, plating: false, plateT: 0, tac: false, tacReq: false, tacT: 0, slideT: 0, slideV: 0, lastHurt: -99, alive: true, sprint: false, breath: 1, drop: false, veh: null };
 let guns = [];
-let cur = 0, adsT = 0, swapT = 1, kick = 0, bob = 0, nextShot = 0, reloading = false, reloadEnd = 0, flashT = 0, triggerT = -9, locked = false;
+let reloadDur = 2, cur = 0, adsT = 0, swapT = 1, kick = 0, bob = 0, nextShot = 0, reloading = false, reloadEnd = 0, flashT = 0, triggerT = -9, locked = false;
 let burstLeft = 0, recoilAcc = 0, lastShotT = -9, sprintOut = 0, stepAcc = 0, landDip = 0, lookDX = 0, lookDY = 0, swayX = 0, swayY = 0, airVy = 0;
 let sens = store.get('sens', 1), pendingLoadout = false;
 const mouse = { l: false, r: false };
@@ -20,6 +20,7 @@ function equip() {
   guns.forEach(g => disposeGunModel(g.m));
   guns = loadout.map(makeHeld);
   cur = 0; swapT = 0; reloading = false; adsT = 0; pendingLoadout = false; burstLeft = 0;
+  if (typeof resetGear === 'function') resetGear();
 }
 
 /* ---------- the closing zone (battle royale) ---------- */
@@ -68,8 +69,9 @@ function startReload() {
   if (reloading) return;
   if (g.magLeft >= g.s.mag) { toast('MAGAZINE FULL'); return; }
   if (g.reserveLeft <= 0) { toast('NO SPARE AMMO · OPEN A CRATE OR SWITCH GUNS'); return; }
-  reloading = true; reloadEnd = G.time + g.s.reload; burstLeft = 0;
-  sndClick(700); sndClick(500, g.s.reload * 0.55); sndClick(1100, g.s.reload * 0.92);
+  reloadDur = g.s.reload * (perkOn('fasthands') ? 0.7 : 1);
+  reloading = true; reloadEnd = G.time + reloadDur; burstLeft = 0;
+  sndClick(700); sndClick(500, reloadDur * 0.55); sndClick(1100, reloadDur * 0.92);
 }
 /* ---------- Warzone-style armor: three plates of 50, put in one at a time ---------- */
 const PLATE_TIME = 1.1, MAX_PLATES = 5, MAX_ARMOR = 150;
@@ -110,6 +112,7 @@ function fire() {
   const speedH = Math.hypot(P.vel.x, P.vel.z), scoped = s.overlay && adsT > .9;
   const moveMul = (1 + speedH / 6 * 0.9) * (P.onGround ? 1 : 2.2) * (P.crouch ? .75 : 1);
   let spread = s.pellets > 1 ? lerp(s.pelHip, s.ads, adsT) : lerp(s.hip, s.ads, adsT) * moveMul;
+  if (perkOn('steady') && adsT < .5) spread *= 0.75;
   if (s.sway && scoped && s.pellets === 1) spread = speedH > 1 ? 0.01 : 0;
   camera.getWorldDirection(_dir0); camera.getWorldPosition(_cam);
   const muzzleW = g.m.muzzle.clone(); g.m.group.localToWorld(muzzleW); muzzleW.applyMatrix4(camera.matrixWorld);
@@ -234,11 +237,12 @@ function updatePlayer(dt, input) {
   // sprint ends the moment you shoot or aim, so the trigger always works
   const sprintKey = input && P.alive && keys.ShiftLeft && keys.KeyW && P.onGround && !P.crouch && !P.drop;
   P.sprint = sprintKey && !aiming && !wantShoot && !(adsT > .3) && !P.plating;
-  if (P.sprint) { if (P.tacReq && P.tacT < 3) P.tac = true; if (P.tac) { P.tacT += dt; if (P.tacT >= 3) { P.tac = false; P.tacReq = false; } } }
+  const tacMax = perkOn('doubletime') ? 6 : 3;
+  if (P.sprint) { if (P.tacReq && P.tacT < tacMax) P.tac = true; if (P.tac) { P.tacT += dt; if (P.tacT >= tacMax) { P.tac = false; P.tacReq = false; } } }
   else { P.tac = false; P.tacReq = false; P.tacT = Math.max(0, P.tacT - dt * 1.2); }
   if (P.sprint) sprintOut = 0.12; else sprintOut = Math.max(0, sprintOut - dt);
   const wet = inWater(P.pos.x, P.pos.z, P.feet);
-  let speed = (P.sprint ? (P.tac ? 11.4 : 9.2) : P.crouch ? 3.2 : 6) * s.mob * (wet ? 0.6 : 1);
+  let speed = (P.sprint ? (P.tac ? 11.4 : 9.2) : P.crouch ? (perkOn('doubletime') ? 4.3 : 3.2) : 6) * s.mob * (wet ? 0.6 : 1) * (P.stunT > 0 ? 0.5 : 1);
   if (adsT > .5) speed = Math.min(speed, 3.6 * s.adsMove * s.mob);
   if (P.drop) speed = 10;
   const accel = P.onGround ? 12 : P.drop ? 3 : 2.5;
@@ -267,15 +271,15 @@ function updatePlayer(dt, input) {
   if (P.onGround && spdH > 1.5 && P.alive) { stepAcc += spdH * dt; if (stepAcc > (P.sprint ? 2.6 : 2.1)) { stepAcc = 0; sndStep(wet); } }
   // weapon state
   if (reloading && G.time >= reloadEnd) { const take = Math.min(s.mag - g.magLeft, g.reserveLeft); g.magLeft += take; g.reserveLeft -= take; reloading = false; }
-  swapT = Math.min(1, swapT + dt / .35);
+  swapT = Math.min(1, swapT + dt / (perkOn('amped') ? .17 : .35));
   adsT = clamp(adsT + (aiming ? dt : -dt) / s.adsTime, 0, 1);
   // armor plates: one at a time; holding the button keeps going. Shooting stops it.
   const plateWant = input && P.alive && !P.veh && (keys.Digit4 || padPlateHeld) && G.rules && G.rules.kind === 'br';
-  if (P.plating && wantShoot && P.plateT < PLATE_TIME * .8) P.plating = false;
+  if (P.plating && wantShoot && P.plateT < plateTime() * .8) P.plating = false;
   if (!P.plating && plateWant && !wantShoot && P.plates > 0 && P.armor < MAX_ARMOR) { P.plating = true; P.plateT = 0; reloading = false; burstLeft = 0; sndPlate(false); }
   if (P.plating) {
     P.plateT += dt;
-    if (P.plateT >= PLATE_TIME) {
+    if (P.plateT >= plateTime()) {
       P.plates--; P.armor = Math.min(MAX_ARMOR, P.armor + 50); sndPlate(true); padRumble(.3, .5, 80);
       if (G.mode === 'net') mpSend({ t: 'plate' });
       if (plateWant && P.plates > 0 && P.armor < MAX_ARMOR) { P.plateT = 0; sndPlate(false); } else P.plating = false;
@@ -326,7 +330,7 @@ function updatePlayer(dt, input) {
   if (g.m.mag) g.m.mag.position.y = g.m.magY;
   if (g.m.slide) { if (g.m.slideZ == null) g.m.slideZ = g.m.slide.position.z; g.m.slide.position.z = g.m.slideZ + Math.min(1, kick * 2.2) * .03 + (g.magLeft === 0 ? .03 : 0); }
   if (reloading) {
-    const k = 1 - (reloadEnd - G.time) / s.reload, d = Math.sin(Math.PI * clamp(k, 0, 1));
+    const k = 1 - (reloadEnd - G.time) / reloadDur, d = Math.sin(Math.PI * clamp(k, 0, 1));
     gp.y -= d * .1; rx -= d * .45; rz += d * .5;
     if (g.m.mag) g.m.mag.position.y = g.m.magY - Math.max(0, Math.sin(Math.PI * clamp((k - .15) / .6, 0, 1))) * .22;
   }
@@ -334,7 +338,7 @@ function updatePlayer(dt, input) {
   if (P.sprint && P.tac) { gp.x -= .03; gp.y += .05; rx = .95; ry = .25; rz = .15; }   // tactical sprint: gun up
   else if (P.sprint) { gp.x -= .04; gp.y -= .03; ry = .55; rz = .25; }
   if (P.slideT > 0) rz += .35;
-  if (P.plating) { const d = Math.sin(Math.PI * clamp(P.plateT / PLATE_TIME, 0, 1)); gp.y -= .16; rx -= .5; plateVM.visible = !scoped; plateVM.position.set(-.06, -.32 + d * .2, -.4); plateVM.rotation.set(.35 - d * .2, .25, .1); }
+  if (P.plating) { const d = Math.sin(Math.PI * clamp(P.plateT / plateTime(), 0, 1)); gp.y -= .16; rx -= .5; plateVM.visible = !scoped; plateVM.position.set(-.06, -.32 + d * .2, -.4); plateVM.rotation.set(.35 - d * .2, .25, .1); }
   else plateVM.visible = false;
   g.m.group.rotation.set(rx, ry, rz);
   flashT -= dt; g.m.flash.visible = flashT > 0; if (g.m.flash.visible) g.m.flash.rotation.z = Math.random() * 3;
