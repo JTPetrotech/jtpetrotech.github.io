@@ -14,10 +14,13 @@ Live: **https://jtpetrotech.github.io/**
   five maps. Source is `outpost-zero-src/`; run `node build.js` there to
   rebuild `outpost-zero/index.html`.
 - **[Ultimate Tag](https://jtpetrotech.github.io/ultimate-tag/)** — top-down
-  elimination tag against bots. Whoever is It when the clock runs out is gone.
-  Wins pay coins for upgrading players or opening packs (Bronze to Ultimate).
-  Source is `src/ultimate-tag/index.html`; the hub's own `node build.js`
-  builds it.
+  elimination tag. Whoever is It when the clock runs out is gone. Against bots,
+  in Team Duel (three of yours against three of theirs, one-on-one 20-second
+  chases), or online with up to eight friends by match code (peer to peer,
+  like Side Pot; the host's tab runs the match). Wins pay coins for upgrading
+  players or opening packs. Source is `src/ultimate-tag/index.html`; the hub's
+  own `node build.js` builds it, inlining PeerJS from
+  `outpost-zero-src/vendor/` through the `<!--PEER-->` marker.
 - **[Warbirds](https://jtpetrotech.github.io/warbirds/)** — side-on propeller
   dogfighting. Waves of fighters, bombers and flak, an ace every fifth wave, a
   hangar of planes and upgrades, two players on one screen. Source is

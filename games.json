@@ -94,10 +94,10 @@
       "name": "Ultimate Tag",
       "kind": "Elimination Tag",
       "url": "https://jtpetrotech.github.io/ultimate-tag/",
-      "desc": "Whoever is It when the clock runs out is gone, and the last one standing wins. Every player has a special move - dash, blink, ghost, freeze or shove. Win coins to upgrade your players or rip open packs from Bronze up to Ultimate.",
+      "desc": "Whoever is It when the clock runs out is gone, and the last one standing wins. Play bots, a Team Duel of one-on-one chases, or online with up to eight friends. Every player has a special move, and wins pay coins to upgrade your players or rip open packs from Bronze up to Ultimate.",
       "pills": [
-        "1 player",
-        "Offline",
+        "Solo or online",
+        "Up to 8 players",
         "Gamepad or touch"
       ],
       "accent": "#ff4d5e",

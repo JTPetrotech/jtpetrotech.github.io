@@ -10,6 +10,7 @@
  * Two markers in a src page get filled in:
  *   <!--FONTS-->   the inlined @font-face block
  *   <!--GAMES-->   a card per entry in games.json
+ *   <!--PEER-->    the PeerJS library, for a page with online play (optional)
  *
  * Every src/<name>/index.html becomes <name>/index.html next to the root page,
  * so GitHub Pages serves it at /<name>/ with no extension in the address. To
@@ -23,6 +24,15 @@ const FONTS = path.join(DIR, '..', 'hockey-game', 'vendor', 'fonts-inline.css');
 
 const fonts = fs.readFileSync(FONTS, 'utf8');
 const padnav = fs.readFileSync(path.join(DIR, 'src', 'padnav.js'), 'utf8');
+
+/* Pages with online play need PeerJS. Outpost Zero already carries a pinned
+   copy, so they share it rather than keeping a second one. */
+const PEER_FILE = path.join(DIR, 'outpost-zero-src', 'vendor', 'peerjs-1.5.4.min.js');
+function peerScript(){
+  const src = fs.readFileSync(PEER_FILE, 'utf8');
+  if(src.indexOf('</script') !== -1) throw new Error('peerjs contains a closing script tag');
+  return '<script>\n/* PeerJS 1.5.4 - MIT - https://peerjs.com */\n' + src + '\n</script>';
+}
 
 /* ------------------------------------------------------------------ cards -- */
 
@@ -142,6 +152,7 @@ for(const page of pages()){
   html = html.replace(/<!--N-->/g, countWord);
   /* controller support for the menus; the same file every game carries */
   html = html.replace('<!--PADNAV-->', function(){ return '<script>\n' + padnav + '\n</script>'; });
+  if(html.indexOf('<!--PEER-->') !== -1) html = html.replace('<!--PEER-->', peerScript);
 
   const dest = path.join(DIR, page.out);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
