@@ -656,83 +656,139 @@ function buildRange(B) {
   for (let i = 0, n = 0; i < 300 && n < 40; i++) { const x = B.R(-H + 4, H - 4), z = B.R(-H + 6, H - 4); if (Math.abs(x) < H - 10 && z < RANGE_LINE + 6) continue; if (isClear(x, z, 1.6)) { B.tree(x, z, 'leaf'); n++; } }
   B.mountains(world.half + 90, world.half + 140, [0x7f8c6d, 0x8a8f86], 25, 50);
 }
+/* ---------- bigger maps: every map is grown past its original edge, and the new
+   ground is filled with the map's own kind of place - hamlets, sheds, trees,
+   rocks and cover - mirrored like the rest, so team play stays fair. ---------- */
+const OUTSKIRTS = {
+  valley: { kind: 'village', cols: WALLS, trees: ['leaf', 'pine'] },
+  docks: { kind: 'yard', cols: CONCRETE, trees: ['leaf'] },
+  sandline: { kind: 'village', cols: ADOBE, trees: ['palm'], rocks: [0xc7a77c, 0xb5956a] },
+  frost: { kind: 'bunker', cols: CONCRETE, trees: ['snow'], rocks: [0x80888e, 0x959ca1] },
+  pit: { kind: 'walls', cols: [0x9b9585, 0x8b8f80], trees: [] },
+  refinery: { kind: 'yard', cols: CONCRETE, trees: ['leaf'], tanks: true },
+  timber: { kind: 'cabins', cols: WOOD, trees: ['pine', 'leaf'], dense: 1.8 },
+  atoll: { kind: 'cabins', cols: [0xc4a27a, 0xb08a60, 0xd2b48a], trees: ['palm'] },
+  downtown: { kind: 'city', cols: TOWERS, trees: ['leaf'], dense: 0.4 },
+  frontier: { kind: 'village', cols: WALLS, trees: ['leaf', 'pine'] },
+  canyon: { kind: 'village', cols: ADOBE, trees: ['palm'], rocks: [0xb05a3c, 0xa14f33, 0xc0704c] },
+  airfield: { kind: 'yard', cols: [0x8a949a, 0x7d878e], trees: ['leaf'] },
+  quarry: { kind: 'yard', cols: CONCRETE, trees: ['pine'], rocks: [0xa39e94, 0x8f8a80] },
+  bayou: { kind: 'cabins', cols: [0x7a6a52, 0x6b5e4a, 0x8a7a60], trees: ['leaf', 'pine'], dense: 1.6 },
+  railyard: { kind: 'yard', cols: CONCRETE, trees: ['leaf'] },
+  stronghold: { kind: 'cabins', cols: [0xc9b89a, 0xb8a684, 0xd6c6a6], trees: ['leaf', 'pine'], dense: 1.3 },
+  suburbs: { kind: 'houses', cols: [0xd8cfc0, 0xc9b8a0, 0xb8c4c8, 0xd6c6a6, 0xc4a98a], trees: ['leaf'] },
+  polar: { kind: 'bunker', cols: [0xdfe4e8, 0xcfd6dc, 0xd9662b], trees: ['snow'], rocks: [0x80888e, 0x6f777d] },
+};
+function buildOutskirts(B, id, inner) {
+  const T = OUTSKIRTS[id] || OUTSKIRTS.valley, H = world.half, lo = inner + 5, hi = H - 7;
+  if (hi - lo < 10) return;
+  const ring = (x, z) => { const m = Math.max(Math.abs(x), Math.abs(z)); return m > lo && m < hi; };
+  const spot = () => { for (let i = 0; i < 60; i++) { const x = B.R(-hi, hi), z = B.R(-hi, hi); if (ring(x, z)) return [x, z]; } return [hi - 4, B.R(-hi, hi)]; };
+  const area = (H * H - inner * inner) * 4 / 10000; // hundreds of square metres of new ground
+  // little places: a hamlet, a yard, a bunker post - the map's own sort
+  const nh = clamp(Math.round(area * 0.32), 2, 14);
+  for (let k = 0; k < nh; k++) {
+    const [cx, cz] = spot(), n = 2 + ((B.r() * 4) | 0);
+    for (let i = 0; i < n; i++) {
+      const x = cx + B.R(-15, 15), z = cz + B.R(-15, 15); if (!ring(x, z)) continue;
+      const w = B.R(6, 10), d = B.R(6, 9);
+      if (T.kind === 'village') { const h = B.r() < .5 ? B.R(3.4, 4.6) : B.R(5, 7.5); B.mirror(x, z, Math.max(w, d) / 2 + 1, (px, pz) => B.building(px, pz, w, d, h, h < 6, T.cols, true)); }
+      else if (T.kind === 'cabins' || T.kind === 'houses') { const h = B.R(3, 3.8), col = B.pick(T.cols); B.mirror(x, z, Math.max(w, d) / 2 + 1, (px, pz) => B.cabin(px, pz, w, d, h, [col])); }
+      else if (T.kind === 'city') { const h = B.R(8, 22), c = B.pick(T.cols); B.mirror(x, z, Math.max(w, d) / 2 + 2, (px, pz) => B.building(px, pz, w + 3, d + 3, h, false, [c], true)); }
+      else if (T.kind === 'bunker') { const h = B.R(2.6, 3.4); B.mirror(x, z, Math.max(w, d) / 2 + 1, (px, pz) => B.building(px, pz, w * .8, d * .7, h, true, T.cols, true)); }
+      else if (T.kind === 'yard') {
+        if (T.tanks && B.r() < .35) { const r = B.R(3, 6), h = B.R(5, 9); B.mirror(x, z, r + 1, (px, pz) => B.tank(px, pz, r, h, 0xd3d6d2)); }
+        else if (B.r() < .55) { const al = B.r() < .5, col = B.pick(BOXCOL), st = B.r() < .4 ? 2 : 1; B.mirror(x, z, 5, (px, pz) => B.container(px, pz, al, 6, st, col)); }
+        else { const h = B.R(3.4, 5.5); B.mirror(x, z, Math.max(w, d) / 2 + 1, (px, pz) => B.building(px, pz, w + 2, d, h, h < 5, T.cols, true)); }
+      }
+      else { const l = B.R(4, 9), al = B.r() < .5; B.mirror(x, z, l / 2 + .6, (px, pz) => B.wall(px, pz, l, al, B.R(1.2, 2.4), T.cols)); }
+    }
+    for (let i = 0; i < 4; i++) { const x = cx + B.R(-18, 18), z = cz + B.R(-18, 18), st = B.r() < .3; if (ring(x, z)) B.mirror(x, z, 1, (px, pz) => B.crate(px, pz, st)); }
+    for (let i = 0; i < 3; i++) { const x = cx + B.R(-20, 20), z = cz + B.R(-20, 20), l = B.R(3, 6), al = B.r() < .5; if (ring(x, z)) B.mirror(x, z, l / 2 + .6, (px, pz) => B.wall(px, pz, l, al, B.R(1.0, 1.4))); }
+  }
+  // the land between: trees, rocks and low walls to move between
+  const nt = clamp(Math.round(area * 5 * (T.dense || 1)), 0, 420);
+  for (let i = 0, n = 0; i < nt * 4 && n < nt && T.trees.length; i++) { const [x, z] = spot(); const st = B.pick(T.trees); if (B.mirror(x, z, 1.6, (px, pz) => B.tree(px, pz, st))) n++; }
+  for (let i = 0; i < clamp(Math.round(area * 1.6), 0, 140); i++) { const [x, z] = spot(), sz = B.R(0.8, 2.8); B.mirror(x, z, sz + .5, (px, pz) => B.rock(px, pz, sz, T.rocks)); }
+  for (let i = 0; i < clamp(Math.round(area * 1.4), 0, 120); i++) { const [x, z] = spot(), l = B.R(3, 7), al = B.r() < .5; B.mirror(x, z, l / 2 + .6, (px, pz) => B.wall(px, pz, l, al, B.R(1.0, 1.5))); }
+}
 const streetDist = v => Math.abs(v - Math.round(v / 30) * 30);
 const MAPS = {
   valley: { name: 'Valley', blurb: 'Huge open valley, town in the middle', half: 200, axis: 'x', sky: 0xb4ccd8, fog: [80, 340], hemi: [0xdcefff, 0x5d6b3c, 0.78], sun: [0xfff0d4, 0.9],
     h: (x, z) => 2.4 * Math.sin(x * 0.028) * Math.cos(z * 0.022) + 1.1 * Math.sin(x * 0.061 + z * 0.047) + 0.6 * Math.cos(z * 0.09 - x * 0.02),
     ground: (c, h, n) => h < -2.6 ? c.setHex(0xbcae84) : c.setHSL(0.22 + n * 0.05, 0.32, 0.34 + n * 0.05 + h * 0.012),
-    build: buildValley, mtn: true, grass: 5000 },
+    build: buildValley, grow: 1.5, mtn: true, grass: 5000 },
   docks: { name: 'Dockyard', blurb: 'Container stacks and cranes, medium size', half: 90, axis: 'x', sky: 0xbfcbd3, fog: [55, 250], hemi: [0xe0ecf5, 0x5b6066, 0.8], sun: [0xfff4e2, 0.9],
-    h: (x, z) => Math.max(Math.abs(x), Math.abs(z)) > 92 ? -2.4 : 0.1 * Math.sin(x * 0.21) * Math.cos(z * 0.19),
+    h: (x, z) => Math.max(Math.abs(x), Math.abs(z)) > world.half + 2 ? -2.4 : 0.1 * Math.sin(x * 0.21) * Math.cos(z * 0.19),
     ground: (c, h, n) => h < -1 ? c.setHSL(0.1, 0.2, 0.3) : c.setHSL(0.58, 0.05, 0.36 + n * 0.05),
-    build: buildDocks, water: -0.7 },
+    build: buildDocks, grow: 1.35, water: -0.7 },
   sandline: { name: 'Sandline', blurb: 'Tight desert town with flat roofs', half: 75, axis: 'z', sky: 0xdfd3ba, fog: [45, 230], hemi: [0xfff1d8, 0x9c7f55, 0.85], sun: [0xffe4b8, 1.0],
     h: (x, z) => 0.8 * Math.sin(x * 0.045) * Math.cos(z * 0.05) + 0.35 * Math.sin(x * 0.13 + z * 0.09),
     ground: (c, h, n) => c.setHSL(0.09, 0.36, 0.5 + n * 0.05 + h * 0.02),
-    build: buildSandline },
+    build: buildSandline, grow: 1.6 },
   frost: { name: 'Frostbite', blurb: 'Snowy hills, pines and bunkers', half: 110, axis: 'x', sky: 0xcfd9e2, fog: [35, 220], hemi: [0xeef5ff, 0x8da0b0, 0.85], sun: [0xf2f6ff, 0.85],
     h: (x, z) => 3.4 * Math.sin(x * 0.03) * Math.cos(z * 0.027) + 1.2 * Math.sin(x * 0.07 - z * 0.05),
     ground: (c, h, n) => c.setHSL(0.58, 0.18, Math.min(0.92, 0.8 + n * 0.06 + h * 0.008)),
-    build: buildFrost, snow: true },
+    build: buildFrost, grow: 1.5, snow: true },
   pit: { name: 'The Pit', blurb: 'Small walled arena, great for 1v1', half: 36, axis: 'x', sky: 0xa9bac5, fog: [60, 200], hemi: [0xdde8f0, 0x6b5a45, 0.8], sun: [0xfff0d4, 0.95],
     h: () => 0, ground: (c, h, n) => c.setHSL(0.09, 0.25, 0.36 + n * 0.06),
-    build: buildPit },
+    build: buildPit, grow: 1.4 },
   refinery: { name: 'Refinery', blurb: 'Fuel tanks, pipe racks and a flare stack', half: 100, axis: 'x', sky: 0xc9c6b8, fog: [50, 250], hemi: [0xf0ebdc, 0x6b6450, 0.8], sun: [0xffe9c8, 0.95],
     h: (x, z) => 0.25 * Math.sin(x * 0.05) * Math.cos(z * 0.04),
     ground: (c, h, n) => c.setHSL(0.1, 0.1, 0.36 + n * 0.06),
-    build: buildRefinery },
+    build: buildRefinery, grow: 1.5 },
   timber: { name: 'Timberline', blurb: 'Thick forest, cabins and lookout towers', half: 120, axis: 'z', sky: 0xb6c9cf, fog: [30, 200], hemi: [0xdbeadf, 0x4d5a36, 0.78], sun: [0xfff0d0, 0.85],
     h: (x, z) => 3.0 * Math.cos(x * 0.026) * Math.cos(z * 0.031) + 1.3 * Math.cos(x * 0.071 + z * 0.052),
     ground: (c, h, n) => c.setHSL(0.24 + n * 0.04, 0.34, 0.27 + n * 0.05 + h * 0.01),
-    build: buildTimber, grass: 6000 },
+    build: buildTimber, grow: 1.5, grass: 6000 },
   atoll: { name: 'Atoll', blurb: 'Island fort ringed by beach and shallow water', half: 110, axis: 'x', sky: 0xb2d4e2, fog: [70, 320], hemi: [0xe6f6ff, 0x7b8a5a, 0.85], sun: [0xfff3d6, 1.0],
-    h: (x, z) => { const r = Math.hypot(x, z), land = 1 - sstep(64, 98, r); return land * (1.4 + 1.1 * Math.cos(x * 0.05) * Math.cos(z * 0.045) + 0.5 * Math.cos(x * 0.11 + z * 0.07) + 1.4 * (1 - r / 98)) - (1 - land) * 1.4; },
+    h: (x, z) => { const r = Math.hypot(x, z) / 1.4, land = 1 - sstep(64, 98, r); return land * (1.4 + 1.1 * Math.cos(x * 0.05) * Math.cos(z * 0.045) + 0.5 * Math.cos(x * 0.11 + z * 0.07) + 1.4 * (1 - r / 98)) - (1 - land) * 1.4; },
     ground: (c, h, n) => h < -0.25 ? c.setHSL(0.11, 0.28, 0.42 + n * 0.04) : h < 1.1 ? c.setHSL(0.11, 0.45, 0.64 + n * 0.05) : c.setHSL(0.25 + n * 0.04, 0.4, 0.33 + n * 0.05),
-    build: buildAtoll, water: -0.45, grass: 2500 },
+    build: buildAtoll, grow: 1.4, water: -0.45, grass: 2500 },
   downtown: { name: 'Downtown', blurb: 'Tall towers, streets full of cars', half: 120, axis: 'x', sky: 0xbac6cc, fog: [45, 260], hemi: [0xe2ecf2, 0x5a5e62, 0.8], sun: [0xfff2dc, 0.95],
     h: () => 0, seg: 3,
     ground: (c, h, n, x, z) => (streetDist(x) < 5 || streetDist(z) < 5) ? c.setHSL(0.6, 0.05, 0.2 + n * 0.03) : c.setHSL(0.1, 0.06, 0.5 + n * 0.05),
-    build: buildDowntown },
+    build: buildDowntown, grow: 1.4 },
   frontier: { name: 'Frontier', blurb: 'The big one: nine towns, roads, forests', half: 320, axis: 'x', sky: 0xb7cdd8, fog: [110, 470], hemi: [0xdcefff, 0x5d6b3c, 0.8], sun: [0xfff0d4, 0.92],
     h: (x, z) => 4.2 * Math.sin(x * 0.011) * Math.cos(z * 0.013) + 1.8 * Math.sin(x * 0.031 + z * 0.024) + 0.7 * Math.cos(z * 0.07 - x * 0.02),
     ground: (c, h, n, x, z) => roadDist(x, z) < 4.5 ? c.setHSL(0.09, 0.22, 0.4 + n * 0.04) : c.setHSL(0.22 + n * 0.05, 0.3, 0.34 + n * 0.05 + h * 0.01),
-    build: buildFrontier, grass: 9000, big: true },
+    build: buildFrontier, grow: 1.2, grass: 9000, big: true },
   canyon: { name: 'Red Canyon', blurb: 'Long gorge between red cliffs, arches and ruins', half: 110, axis: 'x', sky: 0xe3c9a8, fog: [60, 280], hemi: [0xffe9cc, 0x8a4a30, 0.82], sun: [0xffd9a8, 1.0],
     h: canyonH,
     ground: (c, h, n) => h > 6 ? c.setHSL(0.04 + n * 0.02, 0.45, 0.4 + n * 0.05) : c.setHSL(0.07 + n * 0.02, 0.4, 0.5 + n * 0.05 + h * 0.01),
-    build: buildCanyon, grass: 800, noGrass: (x, z) => canyonH(x, z) > 4 },
+    build: buildCanyon, grow: 1.5, grass: 800, noGrass: (x, z) => canyonH(x, z) > 4 },
   airfield: { name: 'Airfield', blurb: 'Runway, hangars, a control tower and parked planes', half: 130, axis: 'x', sky: 0xb9cfdc, fog: [80, 330], hemi: [0xe2f0fa, 0x5f6b4a, 0.8], sun: [0xfff2d8, 0.95],
     h: (x, z) => Math.abs(z) < 18 ? 0 : 0.6 * Math.sin(x * 0.03) * Math.cos(z * 0.035) * sstep(18, 30, Math.abs(z)),
     ground: (c, h, n, x, z) => Math.abs(z) < 0.6 && ((x % 24) + 24) % 24 < 12 ? c.setHex(0xe8e4d8) : Math.abs(z) < 12 ? c.setHSL(0.6, 0.04, 0.24 + n * 0.03) : Math.abs(z) < 14 ? c.setHex(0xd9b84a) : c.setHSL(0.22 + n * 0.05, 0.3, 0.38 + n * 0.05),
-    build: buildAirfield, grass: 4000, noGrass: (x, z) => Math.abs(z) < 15 },
+    build: buildAirfield, grow: 1.5, grass: 4000, noGrass: (x, z) => Math.abs(z) < 15 },
   quarry: { name: 'Quarry', blurb: 'A stepped open pit with trucks on every ledge', half: 100, axis: 'x', sky: 0xc4ccd0, fog: [55, 260], hemi: [0xe8eef2, 0x6e6a60, 0.82], sun: [0xfff0d8, 0.95],
     h: quarryH,
     ground: (c, h, n) => h < -0.5 ? c.setHSL(0.09, 0.12, 0.5 + n * 0.06 + h * 0.008) : c.setHSL(0.2 + n * 0.05, 0.28, 0.36 + n * 0.05),
-    build: buildQuarry, grass: 2500, noGrass: (x, z) => Math.hypot(x, z) < 76 },
+    build: buildQuarry, grow: 1.5, grass: 2500, noGrass: (x, z) => Math.hypot(x, z) < 76 },
   bayou: { name: 'Bayou', blurb: 'Swamp water, islands, shacks on stilts', half: 110, axis: 'z', sky: 0xa9b8a6, fog: [28, 190], hemi: [0xd8e4cc, 0x3f4a30, 0.75], sun: [0xf2e6c2, 0.8],
     h: bayouH,
     ground: (c, h, n) => h < 0.05 ? c.setHSL(0.15, 0.3, 0.26 + n * 0.04) : c.setHSL(0.2 + n * 0.05, 0.38, 0.27 + n * 0.05),
-    build: buildBayou, water: 0.12, grass: 5000 },
+    build: buildBayou, grow: 1.5, water: 0.12, grass: 5000 },
   railyard: { name: 'Railyard', blurb: 'Four tracks of boxcars, a station and a water tower', half: 110, axis: 'x', sky: 0xbcc4c6, fog: [60, 270], hemi: [0xe6ecee, 0x5d5a50, 0.8], sun: [0xfff0d8, 0.92],
     h: (x, z) => Math.abs(z) < 20 ? 0 : 0.5 * Math.sin(x * 0.04) * Math.cos(z * 0.05) * sstep(20, 30, Math.abs(z)),
     ground: (c, h, n, x, z) => RAIL_Z.some(t => Math.abs(z - t) < 1.4) ? c.setHSL(0.07, 0.15, 0.3 + n * 0.04) : Math.abs(z) < 20 ? c.setHSL(0.08, 0.08, 0.45 + n * 0.05) : c.setHSL(0.22 + n * 0.05, 0.28, 0.36 + n * 0.05),
-    build: buildRailyard, grass: 3000, noGrass: (x, z) => Math.abs(z) < 22 },
+    build: buildRailyard, grow: 1.5, grass: 3000, noGrass: (x, z) => Math.abs(z) < 22 },
   stronghold: { name: 'Stronghold', blurb: 'A castle on a hill with a village below', half: 110, axis: 'z', sky: 0xb4c6d2, fog: [60, 280], hemi: [0xdfeaf2, 0x5d6b3c, 0.8], sun: [0xfff0d0, 0.92],
     h: strongholdH,
     ground: (c, h, n) => c.setHSL(0.23 + n * 0.05, 0.32, 0.32 + n * 0.05 + h * 0.008),
-    build: buildStronghold, grass: 5000 },
+    build: buildStronghold, grow: 1.5, grass: 5000 },
   suburbs: { name: 'Suburbs', blurb: 'Streets of houses and yards, a school, a park', half: 120, axis: 'x', sky: 0xb8cfdc, fog: [55, 280], hemi: [0xe2f0fa, 0x5f6b4a, 0.82], sun: [0xfff2d8, 0.95],
     h: () => 0, seg: 3.5,
     ground: (c, h, n, x, z) => (suburbStreet(x) < 4 || suburbStreet(z) < 4) ? c.setHSL(0.6, 0.04, 0.24 + n * 0.03) : (suburbStreet(x) < 5.2 || suburbStreet(z) < 5.2) ? c.setHSL(0.1, 0.05, 0.62) : c.setHSL(0.24 + n * 0.04, 0.38, 0.38 + n * 0.05),
-    build: buildSuburbs, grass: 3000, noGrass: (x, z) => suburbStreet(x) < 5.5 || suburbStreet(z) < 5.5 },
+    build: buildSuburbs, grow: 1.4, grass: 3000, noGrass: (x, z) => suburbStreet(x) < 5.5 || suburbStreet(z) < 5.5 },
   polar: { name: 'Polar Station', blurb: 'Research huts and radar masts by a frozen lake', half: 100, axis: 'x', sky: 0xd4dee6, fog: [40, 230], hemi: [0xf2f7ff, 0x9aaab8, 0.88], sun: [0xf6f9ff, 0.9],
     h: polarH,
     ground: (c, h, n, x, z) => Math.hypot(x, z) < 27 ? c.setHSL(0.55, 0.35, 0.78 + n * 0.04) : c.setHSL(0.58, 0.16, Math.min(0.93, 0.82 + n * 0.06 + h * 0.01)),
-    build: buildPolar, snow: true },
+    build: buildPolar, grow: 1.5, snow: true },
   range: { name: 'Practice range', blurb: 'Targets at 10 to 100 m', half: 70, axis: 'z', hidden: true, sky: 0xbfd2de, fog: [90, 320], hemi: [0xe4f0f8, 0x5f6b4a, 0.85], sun: [0xfff2d8, 0.95],
     h: () => 0, seg: 3.5,
     ground: (c, h, n, x, z) => RANGE_MARKS.some(d => Math.abs(z - (RANGE_LINE - d)) < 0.55) ? c.setHex(0xf4f1e8) : Math.abs(z - RANGE_LINE) < 0.4 ? c.setHex(0xc0392b) : c.setHSL(0.24 + n * 0.04, 0.32, 0.4 + n * 0.05),
-    build: buildRange, grass: 1500, noGrass: (x, z) => RANGE_MARKS.some(d => Math.abs(z - (RANGE_LINE - d)) < 0.6) },
+    build: buildRange, grow: 1, grass: 1500, noGrass: (x, z) => RANGE_MARKS.some(d => Math.abs(z - (RANGE_LINE - d)) < 0.6) },
 };
 // the practice range is only for Practice mode, so it stays out of the map list
 const MAP_IDS = Object.keys(MAPS).filter(k => !MAPS[k].hidden);
@@ -745,15 +801,16 @@ function loadMap(id) {
   if (!MAPS[id]) id = 'valley';
   const M = MAPS[id];
   clearWorld();
-  world.id = id; world.half = M.half; world.h = M.h; world.water = M.water == null ? null : M.water;
+  const GROW = M.grow || 1.5, HALF = Math.round(M.half * GROW);
+  world.id = id; world.half = HALF; world.h = M.h; world.water = M.water == null ? null : M.water;
   const skyC = new THREE.Color(M.sky);
   skyMat.uniforms.hor.value.copy(skyC);
   skyMat.uniforms.top.value.copy(skyC).lerp(new THREE.Color(0x3c6ea6), M.snow ? 0.4 : 0.62);
-  scene.fog.color.copy(skyC); scene.fog.near = M.fog[0]; scene.fog.far = M.fog[1];
+  scene.fog.color.copy(skyC); scene.fog.near = M.fog[0]; scene.fog.far = M.fog[1] * Math.min(1.25, Math.sqrt(GROW));
   hemi.color.setHex(M.hemi[0]); hemi.groundColor.setHex(M.hemi[1]); hemi.intensity = M.hemi[2];
   sun.color.setHex(M.sun[0]); sun.intensity = M.sun[1];
   // terrain
-  const size = M.half * 2 + 2 * Math.max(120, M.half * 0.6), seg = clamp(Math.round(size / (M.seg || 5.5)), 40, 170);
+  const size = HALF * 2 + 2 * Math.max(120, HALF * 0.6), seg = clamp(Math.round(size / (M.seg || 5.5)), 40, 190);
   const tr = mulberry(hashStr(id) ^ 99);
   const tg = new THREE.PlaneGeometry(size, size, seg, seg);
   tg.rotateX(-Math.PI / 2);
@@ -775,13 +832,14 @@ function loadMap(id) {
   // props
   const B = makeBuilder(hashStr(id));
   M.build(B);
-  if (M.mtn) B.mountains(M.half * 1.25, M.half * 1.45, [0x7f8c6d, 0x8a8f86], 30, 60);
+  if (GROW > 1.01) buildOutskirts(B, id, M.half);
+  if (M.mtn) B.mountains(HALF * 1.25, HALF * 1.45, [0x7f8c6d, 0x8a8f86], 30, 60);
   // workbenches: a table, a pegboard and a lamp. Walk up and press E to change guns and mods.
-  const nBench = clamp(Math.round(M.half / 45), 2, 10);
+  const nBench = clamp(Math.round(HALF / 45), 2, 12);
   for (let i = 0; i < 1200 && world.benchPts.length < nBench; i++) {
-    const x = B.R(-M.half + 8, M.half - 8), z = B.R(-M.half + 8, M.half - 8);
+    const x = B.R(-HALF + 8, HALF - 8), z = B.R(-HALF + 8, HALF - 8);
     if (!isClear(x, z, 3)) continue;
-    if (world.benchPts.some(([a, b]) => Math.hypot(a - x, b - z) < M.half * 0.5)) continue;
+    if (world.benchPts.some(([a, b]) => Math.hypot(a - x, b - z) < HALF * 0.45)) continue;
     const g = heightAt(x, z);
     B.box(x, z, 2.2, 0.95, 0.95, 0x6b4e34);
     B.box(x, z - 0.62, 2.2, 0.12, 1.25, 0x7d858b, { base: g + 0.95 });
@@ -792,17 +850,17 @@ function loadMap(id) {
     world.benchPts.push([x, z]);
   }
   // vehicle parking spots, also by seed so every browser puts the same jeep in the same place
-  const nVeh = M.half < 50 ? 0 : clamp(Math.round(M.half / 22), 3, 22);
+  const nVeh = HALF < 50 ? 0 : clamp(Math.round(HALF / 22), 3, 26);
   for (let i = 0; i < 1500 && world.vehPts.length < nVeh; i++) {
-    const x = B.R(-M.half + 10, M.half - 10), z = B.R(-M.half + 10, M.half - 10);
+    const x = B.R(-HALF + 10, HALF - 10), z = B.R(-HALF + 10, HALF - 10);
     if (!isClear(x, z, 3.2)) continue;
-    if (world.vehPts.some(([a, b]) => Math.hypot(a - x, b - z) < M.half * 0.18)) continue;
+    if (world.vehPts.some(([a, b]) => Math.hypot(a - x, b - z) < HALF * 0.16)) continue;
     world.vehPts.push([x, z, B.R(0, 6.28)]);
   }
   // crate spots for battle royale: decided by the map seed, so every browser agrees on them
-  const nCrates = clamp(Math.round(M.half / 3), 10, 90);
+  const nCrates = clamp(Math.round(HALF / 3), 10, 110);
   for (let i = 0; i < 900 && world.cratePts.length < nCrates; i++) {
-    const x = B.R(-M.half + 6, M.half - 6), z = B.R(-M.half + 6, M.half - 6);
+    const x = B.R(-HALF + 6, HALF - 6), z = B.R(-HALF + 6, HALF - 6);
     if (!isClear(x, z, 1.3)) continue;
     if (world.cratePts.some(([a, b]) => Math.hypot(a - x, b - z) < 9)) continue;
     if (world.vehPts.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) continue;
@@ -810,8 +868,8 @@ function loadMap(id) {
   }
   // grass and clouds are only looks: not solid, and they stop no bullets
   const grass = [], gcol = new THREE.Color();
-  for (let i = 0; i < (M.grass || 0); i++) {
-    const x = B.R(-M.half, M.half), z = B.R(-M.half, M.half), h = heightAt(x, z);
+  for (let i = 0; i < Math.round((M.grass || 0) * GROW); i++) {
+    const x = B.R(-HALF, HALF), z = B.R(-HALF, HALF), h = heightAt(x, z);
     if (world.water != null && h < 1.1) continue;
     if (M.noGrass && M.noGrass(x, z)) continue;
     let blocked = false;
@@ -823,7 +881,7 @@ function loadMap(id) {
   }
   const clouds = [];
   for (let k = 0; k < 14; k++) {
-    const a = B.R(0, 6.28), r = B.R(0, M.half * 1.6), cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = B.R(95, 135);
+    const a = B.R(0, 6.28), r = B.R(0, HALF * 1.6), cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = B.R(95, 135);
     for (let j = 0; j < 5; j++) clouds.push({ p: [cx + B.R(-14, 14), cy + B.R(-2, 3), cz + B.R(-8, 8)], s: [B.R(9, 16), B.R(4, 7), B.R(7, 12)], c: 0xffffff, r: [0, B.R(0, 3), 0] });
   }
   instanced(B.inst.box, new THREE.BoxGeometry(1, 1, 1), true);

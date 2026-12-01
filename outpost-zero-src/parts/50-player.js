@@ -5,7 +5,7 @@ const G = { mode: null, rules: { kind: 'br', squad: 1, limit: 30 }, diff: store.
 if (!MAPS[G.map]) G.map = 'valley';
 if (!DIFF[G.diff]) G.diff = 'normal';
 const P = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, feet: 0, yaw: 0, pitch: 0, onGround: false, crouch: false, eye: 1.65,
-  hp: 100, armor: 0, plates: 2, plating: false, plateT: 0, tac: false, tacReq: false, tacT: 0, slideT: 0, slideV: 0, lastHurt: -99, alive: true, sprint: false, breath: 1, drop: false, veh: null };
+  hp: 100, armor: 0, prone: false, mantle: null, noJumpT: 0, crouchHold: 0, plates: 2, plating: false, plateT: 0, tac: false, tacReq: false, tacT: 0, slideT: 0, slideV: 0, lastHurt: -99, alive: true, sprint: false, breath: 1, drop: false, veh: null };
 let guns = [];
 let reloadDur = 2, cur = 0, adsT = 0, swapT = 1, kick = 0, bob = 0, nextShot = 0, reloading = false, reloadEnd = 0, flashT = 0, triggerT = -9, locked = false;
 let burstLeft = 0, recoilAcc = 0, lastShotT = -9, sprintOut = 0, stepAcc = 0, landDip = 0, lookDX = 0, lookDY = 0, swayX = 0, swayY = 0, airVy = 0;
@@ -75,7 +75,7 @@ function startReload() {
 }
 /* ---------- Warzone-style armor: three plates of 50, put in one at a time ---------- */
 const PLATE_TIME = 1.1, MAX_PLATES = 5, MAX_ARMOR = 150;
-let padPlateHeld = false, lastSprintTap = -9;
+let padPlateHeld = false, padCrouchHeld = false, lastSprintTap = -9;
 function plateBreak() { if (!AC) return; noiseHit(AC.currentTime, 2400, .35, .12, 'highpass'); beep(180, .09, .1, 'sawtooth'); padRumble(.8, .4, 140); }
 function sndPlate(done) { if (!AC) return; if (done) { noiseHit(AC.currentTime, 900, .3, .08); beep(260, .06, .08, 'square'); beep(420, .05, .06, 'square', .05); } else noiseHit(AC.currentTime, 1600, .12, .25, 'bandpass'); }
 function sndSlide() { if (AC) noiseHit(AC.currentTime, 500, .25, .45, 'bandpass'); }
@@ -86,7 +86,32 @@ function startSlide() {
   P.slideV = Math.max(10.5, Math.hypot(P.vel.x, P.vel.z) + 2.5); P.slideT = .8; P.crouch = true; P.tac = P.tacReq = false; sndSlide();
 }
 // crouch while sprinting is a slide, as in Call of Duty
-function crouchPress() { if (P.alive && !P.veh && P.sprint && P.onGround) startSlide(); else P.crouch = !P.crouch; }
+function crouchPress() {
+  if (!P.alive || P.veh || P.mantle) return;
+  if (P.slideT > 0) { P.slideT = 0; P.crouch = false; return; }  // slide cancel: back on your feet
+  if (P.prone) { P.prone = false; P.crouch = true; return; }      // up from prone to a crouch
+  if (P.sprint && P.onGround) startSlide(); else P.crouch = !P.crouch;
+}
+// climb onto whatever is just ahead if its top is between knee and head height, and there is room on top
+function tryMantle() {
+  if (P.mantle || P.veh || P.drop || P.prone) return false;
+  const ax = P.pos.x + fwd.x * .75, az = P.pos.z + fwd.z * .75;
+  let best = null;
+  for (const b of world.boxes) {
+    if (ax < b.minX || ax > b.maxX || az < b.minZ || az > b.maxZ) continue;
+    const rise = b.maxY - P.feet;
+    if (rise < .45 || rise > 2.7) continue;
+    if (!best || b.maxY > best.maxY) best = b;
+  }
+  if (!best) return false;
+  const top = best.maxY;
+  for (const b of world.boxes) if (b !== best && ax > b.minX - .3 && ax < b.maxX + .3 && az > b.minZ - .3 && az < b.maxZ + .3 && b.minY < top + 1.6 && b.maxY > top + .05) return false;
+  const tx = clamp(P.pos.x + fwd.x * 1.15, Math.min(best.minX + .3, (best.minX + best.maxX) / 2), Math.max(best.maxX - .3, (best.minX + best.maxX) / 2));
+  const tz = clamp(P.pos.z + fwd.z * 1.15, Math.min(best.minZ + .3, (best.minZ + best.maxZ) / 2), Math.max(best.maxZ - .3, (best.minZ + best.maxZ) / 2));
+  P.mantle = { t: 0, dur: .28 + (top - P.feet) * .13, x0: P.pos.x, z0: P.pos.z, y0: P.feet, x1: tx, z1: tz, y1: top };
+  P.slideT = 0; P.crouch = false; sndStep(false); if (AC) noiseHit(AC.currentTime, 600, .12, .12, 'bandpass');
+  return true;
+}
 // sprint twice quickly for a tactical sprint
 function sprintTap() { if (G.time - lastSprintTap < .32) P.tacReq = true; lastSprintTap = G.time; }
 function swapTo(i) {
@@ -110,7 +135,7 @@ function fire() {
   g.magLeft--; G.stats.shots++;
   nextShot = G.time + 60 / s.rpm; lastShotT = G.time;
   const speedH = Math.hypot(P.vel.x, P.vel.z), scoped = s.overlay && adsT > .9;
-  const moveMul = (1 + speedH / 6 * 0.9) * (P.onGround ? 1 : 2.2) * (P.crouch ? .75 : 1);
+  const moveMul = (1 + speedH / 6 * 0.9) * (P.onGround ? 1 : 2.2) * (P.prone ? .55 : P.crouch ? .75 : 1);
   let spread = s.pellets > 1 ? lerp(s.pelHip, s.ads, adsT) : lerp(s.hip, s.ads, adsT) * moveMul;
   if (perkOn('steady') && adsT < .5) spread *= 0.75;
   if (s.sway && scoped && s.pellets === 1) spread = speedH > 1 ? 0.01 : 0;
@@ -237,35 +262,55 @@ function updatePlayer(dt, input) {
   // sprint ends the moment you shoot or aim, so the trigger always works
   const sprintKey = input && P.alive && keys.ShiftLeft && keys.KeyW && P.onGround && !P.crouch && !P.drop;
   P.sprint = sprintKey && !aiming && !wantShoot && !(adsT > .3) && !P.plating;
+  // prone: hold crouch to drop flat; jump or sprint gets you back up
+  P.noJumpT = Math.max(0, (P.noJumpT || 0) - dt);
+  P.crouchHold = input && P.alive && (keys.KeyC || padCrouchHeld) ? (P.crouchHold || 0) + dt : 0;
+  if (P.crouchHold > .42 && !P.prone && P.onGround && !(P.slideT > 0) && !P.mantle && !P.drop) { P.prone = true; P.crouch = true; sndStep(false); }
+  if (P.prone && input && (keys.Space || (keys.ShiftLeft && keys.KeyW))) { P.prone = false; P.crouch = false; P.noJumpT = .3; }
   const tacMax = perkOn('doubletime') ? 6 : 3;
   if (P.sprint) { if (P.tacReq && P.tacT < tacMax) P.tac = true; if (P.tac) { P.tacT += dt; if (P.tacT >= tacMax) { P.tac = false; P.tacReq = false; } } }
   else { P.tac = false; P.tacReq = false; P.tacT = Math.max(0, P.tacT - dt * 1.2); }
   if (P.sprint) sprintOut = 0.12; else sprintOut = Math.max(0, sprintOut - dt);
   const wet = inWater(P.pos.x, P.pos.z, P.feet);
-  let speed = (P.sprint ? (P.tac ? 11.4 : 9.2) : P.crouch ? (perkOn('doubletime') ? 4.3 : 3.2) : 6) * s.mob * (wet ? 0.6 : 1) * (P.stunT > 0 ? 0.5 : 1);
+  let speed = (P.sprint ? (P.tac ? 11.4 : 9.2) : P.prone ? 1.3 : P.crouch ? (perkOn('doubletime') ? 4.3 : 3.2) : 6) * s.mob * (wet ? 0.6 : 1) * (P.stunT > 0 ? 0.5 : 1);
   if (adsT > .5) speed = Math.min(speed, 3.6 * s.adsMove * s.mob);
   if (P.drop) speed = 10;
   const accel = P.onGround ? 12 : P.drop ? 3 : 2.5;
-  if (P.slideT > 0) {
-    P.slideT -= dt; const k = Math.max(0, P.slideT / .8), sp = 3 + (P.slideV - 3) * k * k;
-    P.vel.x = slideDir.x * sp; P.vel.z = slideDir.z * sp;
-    if (!P.onGround) P.slideT = 0;
+  if (P.mantle) {
+    // climbing over: up first, then forward onto the top
+    const m = P.mantle; m.t += dt; const k = Math.min(1, m.t / m.dur), up = Math.min(1, k / .6), over = Math.max(0, (k - .35) / .65);
+    P.feet = m.y0 + (m.y1 - m.y0) * (1 - (1 - up) * (1 - up));
+    P.pos.x = m.x0 + (m.x1 - m.x0) * over; P.pos.z = m.z0 + (m.z1 - m.z0) * over;
+    P.vel.set(0, 0, 0); P.vy = 0; P.onGround = false;
+    if (k >= 1) { P.mantle = null; P.feet = m.y1; P.onGround = true; }
   } else {
-    P.vel.x = lerp(P.vel.x, wish.x * speed, 1 - Math.exp(-accel * dt));
-    P.vel.z = lerp(P.vel.z, wish.z * speed, 1 - Math.exp(-accel * dt));
+    if (P.slideT > 0) {
+      // downhill a slide keeps going and picks up speed; uphill it dies sooner
+      const gA = groundAt(P.pos.x, P.pos.z, P.feet + .5), gB = groundAt(P.pos.x + slideDir.x * .6, P.pos.z + slideDir.z * .6, P.feet + .5), slope = clamp((gA - gB) / .6, -1, 1);
+      P.slideT -= dt * (1 - clamp(slope * 2.2, -1, .85)); P.slideV = Math.min(14, P.slideV + Math.max(0, slope) * 14 * dt);
+      const k = Math.max(0, Math.min(1, P.slideT / .8)), sp = 3 + (P.slideV - 3) * k * k;
+      P.vel.x = slideDir.x * sp; P.vel.z = slideDir.z * sp;
+      if (!P.onGround) P.slideT = 0;
+    } else {
+      P.vel.x = lerp(P.vel.x, wish.x * speed, 1 - Math.exp(-accel * dt));
+      P.vel.z = lerp(P.vel.z, wish.z * speed, 1 - Math.exp(-accel * dt));
+    }
+    P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
+    resolve(P.pos, .4, P.feet, P.prone ? .7 : P.crouch ? 1.2 : 1.75);
+    // jump at something waist to head high and you climb onto it; in the air, pushing into a ledge does the same
+    const fwdPush = wish.x * fwd.x + wish.z * fwd.z;
+    if (input && P.alive && !P.prone && P.noJumpT <= 0 && ((keys.Space && (P.onGround || P.vy > -5)) || (!P.onGround && !P.drop && fwdPush > .5 && P.vy < 3)) && tryMantle()) {}
+    else if (input && P.alive && keys.Space && P.onGround && !wet && !P.prone && P.noJumpT <= 0) { P.vy = 6.3; P.onGround = false; if (P.slideT > 0) { P.slideT = 0; P.crouch = false; } }
+    P.vy -= 18 * dt;
+    if (P.drop) P.vy = Math.max(P.vy, -9);
+    P.feet += P.vy * dt;
+    const gr = groundAt(P.pos.x, P.pos.z, P.feet);
+    const wasAir = !P.onGround;
+    if (P.feet <= gr) { if (wasAir && P.vy < -7 && !P.drop) landDip = Math.min(.25, -P.vy * .02); if (wasAir) sndStep(wet); P.feet = gr; P.vy = 0; P.onGround = true; if (P.drop) { P.drop = false; toast('LANDED'); } }
+    else if (P.onGround && P.vy <= 0 && P.feet - gr < 0.45) { P.feet = gr; P.vy = 0; }
+    else P.onGround = false;
   }
-  P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
-  resolve(P.pos, .4, P.feet, P.crouch ? 1.2 : 1.75);
-  if (input && P.alive && keys.Space && P.onGround && !wet) { P.vy = 6.3; P.onGround = false; if (P.slideT > 0) { P.slideT = 0; P.crouch = false; } }
-  P.vy -= 18 * dt;
-  if (P.drop) P.vy = Math.max(P.vy, -9);
-  P.feet += P.vy * dt;
-  const gr = groundAt(P.pos.x, P.pos.z, P.feet);
-  const wasAir = !P.onGround;
-  if (P.feet <= gr) { if (wasAir && P.vy < -7 && !P.drop) landDip = Math.min(.25, -P.vy * .02); if (wasAir) sndStep(wet); P.feet = gr; P.vy = 0; P.onGround = true; if (P.drop) { P.drop = false; toast('LANDED'); } }
-  else if (P.onGround && P.vy <= 0 && P.feet - gr < 0.45) { P.feet = gr; P.vy = 0; }
-  else P.onGround = false;
-  P.eye = lerp(P.eye, P.alive ? (P.crouch ? 1.05 : 1.65) : 0.45, 1 - Math.exp(-12 * dt));
+  P.eye = lerp(P.eye, P.alive ? (P.prone ? .5 : P.crouch ? 1.05 : 1.65) : 0.45, 1 - Math.exp(-(P.prone ? 7 : 12) * dt));
   // footsteps
   const spdH = Math.hypot(P.vel.x, P.vel.z);
   if (P.onGround && spdH > 1.5 && P.alive) { stepAcc += spdH * dt; if (stepAcc > (P.sprint ? 2.6 : 2.1)) { stepAcc = 0; sndStep(wet); } }
@@ -338,6 +383,8 @@ function updatePlayer(dt, input) {
   if (P.sprint && P.tac) { gp.x -= .03; gp.y += .05; rx = .95; ry = .25; rz = .15; }   // tactical sprint: gun up
   else if (P.sprint) { gp.x -= .04; gp.y -= .03; ry = .55; rz = .25; }
   if (P.slideT > 0) rz += .35;
+  if (P.mantle) { const mk = Math.sin(Math.PI * Math.min(1, P.mantle.t / P.mantle.dur)); gp.y -= .22 * mk; rx -= .7 * mk; }
+  if (P.prone) gp.y -= .015;
   if (P.plating) { const d = Math.sin(Math.PI * clamp(P.plateT / plateTime(), 0, 1)); gp.y -= .16; rx -= .5; plateVM.visible = !scoped; plateVM.position.set(-.06, -.32 + d * .2, -.4); plateVM.rotation.set(.35 - d * .2, .25, .1); }
   else plateVM.visible = false;
   g.m.group.rotation.set(rx, ry, rz);

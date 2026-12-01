@@ -194,7 +194,7 @@ function hostTick(dt) {
     HS.snapT = 1 / 15;
     const r2 = v => Math.round(v * 100) / 100;
     const s = {};
-    for (const p of HS.players.values()) s[p.id] = [r2(p.st[0]), r2(p.st[1]), r2(p.st[2]), r2(p.st[3]), r2(p.st[4]), p.st[5] ? 1 : 0, p.alive ? 1 : 0, Math.round(p.hp), Math.round(p.armor), p.st[6] == null ? -1 : p.st[6]];
+    for (const p of HS.players.values()) s[p.id] = [r2(p.st[0]), r2(p.st[1]), r2(p.st[2]), r2(p.st[3]), r2(p.st[4]), clamp(p.st[5] | 0, 0, 2), p.alive ? 1 : 0, Math.round(p.hp), Math.round(p.armor), p.st[6] == null ? -1 : p.st[6]];
     hostBroadcast({ t: 's', p: s, z: br ? [r2(Z.r), Z.phase, Z.state === 'shrink' ? 1 : 0, r2(Z.t)] : null });
   }
   if (now > HS.endAt) hostEndMatch();
@@ -330,8 +330,10 @@ function updateAvatars(dt) {
       placeVehicle(veh);
     }
     const bobY = animateRobot(av.rb, Math.hypot(av.pos.x - ox, av.pos.z - oz), dt);
-    if (av.crouch) { av.rb.legs[0].rotation.x = av.rb.legs[1].rotation.x = -1.1; av.rb.knees[0].rotation.x = av.rb.knees[1].rotation.x = 1.9; }
-    av.rb.group.position.set(av.pos.x, av.feet + (av.crouch ? -.4 : bobY), av.pos.z);
+    if (av.crouch === 1) { av.rb.legs[0].rotation.x = av.rb.legs[1].rotation.x = -1.1; av.rb.knees[0].rotation.x = av.rb.knees[1].rotation.x = 1.9; }
+    if (av.crouch === 2) { av.rb.legs[0].rotation.x = av.rb.legs[1].rotation.x = av.rb.knees[0].rotation.x = av.rb.knees[1].rotation.x = 0; }
+    av.rb.group.rotation.order = 'YXZ'; av.rb.group.rotation.x = av.crouch === 2 ? 1.45 : 0; // prone: lying flat
+    av.rb.group.position.set(av.pos.x, av.feet + (av.crouch === 2 ? .22 : av.crouch ? -.4 : bobY), av.pos.z);
     av.rb.group.rotation.y = av.yaw;
   }
 }
@@ -350,7 +352,7 @@ function enterMatch(m) {
     (m.opened || []).forEach(i => { if (crates[i]) openCrate(crates[i], 'other'); });
     if (m.zone) zoneSetup(m.zone[0], m.zone[1]);
   }
-  equip(); P.armor = 0; P.plates = 2; P.plating = false; P.slideT = 0;
+  equip(); P.armor = 0; P.prone = false; P.mantle = null; P.plates = 2; P.plating = false; P.slideT = 0;
   const sp = m.spawns[MP.me];
   if (sp) mpRespawn(sp[0], sp[1], sp[2] || 0);
   else {
@@ -407,7 +409,7 @@ function updateNet(dt) {
   if (MP.sendT <= 0 && !Net.isHost) {
     MP.sendT = 1 / 15;
     const r2 = v => Math.round(v * 100) / 100;
-    Net.sendHost({ t: 'st', p: [r2(P.pos.x), r2(P.feet), r2(P.pos.z), r2(P.veh ? P.veh.yaw : P.yaw), r2(P.pitch), P.crouch ? 1 : 0, P.veh ? P.veh.i : -1] });
+    Net.sendHost({ t: 'st', p: [r2(P.pos.x), r2(P.feet), r2(P.pos.z), r2(P.veh ? P.veh.yaw : P.yaw), r2(P.pitch), P.prone ? 2 : P.crouch ? 1 : 0, P.veh ? P.veh.i : -1] });
   }
   MP.pingT -= dt;
   if (MP.pingT <= 0 && !Net.isHost) { MP.pingT = 2; Net.sendHost({ t: 'ping', n: performance.now() }); }

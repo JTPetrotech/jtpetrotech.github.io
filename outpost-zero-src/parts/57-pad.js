@@ -63,8 +63,8 @@ function padCodeName(code, type) {
 const PAD_ACTS = [
   ['fire', 'Fire · gas', ['b7', 'b5']],
   ['aim', 'Aim · brake', ['b6', 'b4']],
-  ['jump', 'Jump', ['b0', '']],
-  ['crouch', 'Crouch · slide', ['b1', '']],
+  ['jump', 'Jump · climb', ['b0', '']],
+  ['crouch', 'Crouch · slide · hold: prone', ['b1', '']],
   ['use', 'Reload · use · drive', ['b2', '']],
   ['swap', 'Switch gun', ['b3', 'b13']],
   ['plate', 'Armor plate', ['b12', '']],
@@ -236,7 +236,7 @@ function padFrame(now) {
   padKey('ShiftLeft', padSprint || A.steady.on);
   padKey('Space', A.jump.on);
   padKey('Tab', A.board.on);
-  padPlateHeld = A.plate.on;
+  padPlateHeld = A.plate.on; padCrouchHeld = A.crouch.on;
 
   // driving: analog gas and brake, the stick steers
   padDrive.on = !!P.veh;

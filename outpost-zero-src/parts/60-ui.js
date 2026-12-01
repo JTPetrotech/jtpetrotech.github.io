@@ -90,7 +90,7 @@ function renderLegend() {
     `${k('gun1')}${k('gun2')} / ${k('swap')} / wheel Switch gun`,
     `${k('reload')} Reload · ${k('use')} Use: crates, guns, vehicles, workbenches`,
     `${k('sprint')} Sprint · steady scope`,
-    `${k('jump')} Jump · ${k('crouch')} Crouch`,
+    `${k('jump')} Jump, or climb onto walls and crates · ${k('crouch')} Crouch, hold to go prone`,
     `${k('board')} Scoreboard`,
     `<kbd>Esc</kbd> Pause · change loadout`,
     `${k('plate')} Armor plate · double-tap ${k('sprint')} tactical sprint · ${k('crouch')} while sprinting slides`,

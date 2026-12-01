@@ -424,7 +424,7 @@ class Bot {
     const consider = (t) => {
       if (!tAlive(t) || t.team === this.team) return;
       const p = tPos(t), d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
-      if (d > range * (t.isPlayer && P.crouch ? 0.75 : 1) * (t.isPlayer && perkOn('ghost') ? 0.6 : 1)) return;
+      if (d > range * (t.isPlayer ? (P.prone ? 0.55 : P.crouch ? 0.75 : 1) : 1) * (t.isPlayer && perkOn('ghost') ? 0.6 : 1)) return;
       best.push([d, t]);
     };
     consider(PL);
