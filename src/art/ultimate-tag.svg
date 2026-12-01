@@ -1,0 +1,45 @@
+<svg class="scene" viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <!-- Top-down on the playground: the red It closing in on a runner, two more
+       scattering, a gold coin on the turf. Same flat circles as the game.
+       Ids prefixed ut-. -->
+  <defs>
+    <radialGradient id="ut-turf" cx=".5" cy=".45" r=".75">
+      <stop offset="0" stop-color="#1d4a35"/>
+      <stop offset="1" stop-color="#0a1a12"/>
+    </radialGradient>
+    <radialGradient id="ut-glow">
+      <stop offset="0" stop-color="#ff4d5e" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ff4d5e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="170" fill="url(#ut-turf)"/>
+  <g stroke="#2a6047" stroke-width="2" fill="none" opacity=".7">
+    <line x1="200" y1="0" x2="200" y2="170"/>
+    <circle cx="200" cy="85" r="34"/>
+    <rect x="6" y="6" width="388" height="158" rx="10"/>
+  </g>
+  <g fill="#000" opacity=".35">
+    <rect x="62" y="34" width="46" height="26" rx="5"/>
+    <rect x="298" y="116" width="46" height="26" rx="5"/>
+  </g>
+  <rect x="58" y="30" width="46" height="26" rx="5" fill="#3d5474"/>
+  <rect x="294" y="112" width="46" height="26" rx="5" fill="#3d5474"/>
+  <!-- speed lines -->
+  <g stroke="#ffffff" stroke-linecap="round" opacity=".35" stroke-width="3">
+    <line x1="110" y1="92" x2="150" y2="92"/><line x1="118" y1="104" x2="146" y2="104"/>
+    <line x1="196" y1="70" x2="226" y2="74"/><line x1="200" y1="82" x2="222" y2="85"/>
+  </g>
+  <!-- It -->
+  <circle cx="172" cy="98" r="34" fill="url(#ut-glow)"/>
+  <circle cx="172" cy="98" r="22" fill="none" stroke="#ff4d5e" stroke-width="3"/>
+  <circle cx="172" cy="98" r="16" fill="#e8463c" stroke="#ffc43d" stroke-width="3"/>
+  <text x="172" y="72" text-anchor="middle" font-family="Bebas Neue, Arial Narrow, sans-serif" font-size="18" fill="#ff4d5e">IT</text>
+  <!-- runner being chased -->
+  <circle cx="246" cy="80" r="16" fill="#2f7fe0" stroke="#b05cff" stroke-width="3"/>
+  <circle cx="241" cy="75" r="6" fill="#fff" opacity=".25"/>
+  <!-- others -->
+  <circle cx="322" cy="50" r="13" fill="#3ec98a" stroke="#9aa7b4" stroke-width="3"/>
+  <circle cx="92" cy="132" r="13" fill="#ffb547" stroke="#3d8bff" stroke-width="3"/>
+  <!-- coin -->
+  <circle cx="290" cy="146" r="7" fill="#ffc43d"/><circle cx="288" cy="144" r="2.5" fill="#fff1b0"/>
+</svg>

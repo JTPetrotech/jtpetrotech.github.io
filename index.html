@@ -290,7 +290,7 @@ a.game:hover .play,a.game:focus-visible .play,a.game.pn-focus .play{background:v
 <header>
   <div class="eyebrow"><i></i>Free to play &middot; No ads &middot; Nothing to install</div>
   <h1>The <em>Arcade</em></h1>
-  <p class="tag">Five games that run in a browser. Nothing to install, and once a page has loaded it keeps working with no signal. An account is optional &mdash; it is what carries your progress to another device.</p>
+  <p class="tag">Six games that run in a browser. Nothing to install, and once a page has loaded it keeps working with no signal. An account is optional &mdash; it is what carries your progress to another device.</p>
   <div class="padstrip" id="padstrip">
     <span class="pad-ico" aria-hidden="true"><svg viewBox="0 0 48 32"><path d="M14 4h20c6 0 10 4 11.5 11l1.8 8.5c.8 4-2 6.5-5 6.5-2.3 0-3.7-1.4-5.2-3.4L34.5 23h-21l-2.6 3.6C9.4 28.6 8 30 5.7 30c-3 0-5.8-2.5-5-6.5L2.5 15C4 8 8 4 14 4z" fill="currentColor" opacity=".9"/><path d="M11 12v7M7.5 15.5h7" stroke="#05080d" stroke-width="2.4" stroke-linecap="round"/><circle cx="35" cy="12.5" r="2.1" fill="#05080d"/><circle cx="39.5" cy="17" r="2.1" fill="#05080d"/></svg></span>
     <span id="padsay">Got a controller? Plug it in and press any button &mdash; every game here works with one.</span>
@@ -782,6 +782,67 @@ a.game:hover .play,a.game:focus-visible .play,a.game.pn-focus .play{background:v
       <p class="desc">Propeller planes that fly like planes: keep your airspeed up or stall. Fight waves of fighters, bombers with tail gunners and flak on the ground, with an enemy ace every fifth wave. Bank your pay for faster planes and upgrades, and fly as wingmen with a friend on the same screen.</p>
       <div class="meta">
         <span class="pill">1–2 players</span>
+        <span class="pill">Offline</span>
+        <span class="pill">Gamepad or touch</span>
+      </div>
+      <span class="play">Play <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg></span>
+    </div>
+  </a>
+
+  <a class="game" href="https://jtpetrotech.github.io/ultimate-tag/" style="--accent:#ff4d5e;--art:#0d1a14">
+    <div class="art" aria-hidden="true">
+      <svg class="scene" viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <!-- Top-down on the playground: the red It closing in on a runner, two more
+       scattering, a gold coin on the turf. Same flat circles as the game.
+       Ids prefixed ut-. -->
+  <defs>
+    <radialGradient id="ut-turf" cx=".5" cy=".45" r=".75">
+      <stop offset="0" stop-color="#1d4a35"/>
+      <stop offset="1" stop-color="#0a1a12"/>
+    </radialGradient>
+    <radialGradient id="ut-glow">
+      <stop offset="0" stop-color="#ff4d5e" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ff4d5e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="170" fill="url(#ut-turf)"/>
+  <g stroke="#2a6047" stroke-width="2" fill="none" opacity=".7">
+    <line x1="200" y1="0" x2="200" y2="170"/>
+    <circle cx="200" cy="85" r="34"/>
+    <rect x="6" y="6" width="388" height="158" rx="10"/>
+  </g>
+  <g fill="#000" opacity=".35">
+    <rect x="62" y="34" width="46" height="26" rx="5"/>
+    <rect x="298" y="116" width="46" height="26" rx="5"/>
+  </g>
+  <rect x="58" y="30" width="46" height="26" rx="5" fill="#3d5474"/>
+  <rect x="294" y="112" width="46" height="26" rx="5" fill="#3d5474"/>
+  <!-- speed lines -->
+  <g stroke="#ffffff" stroke-linecap="round" opacity=".35" stroke-width="3">
+    <line x1="110" y1="92" x2="150" y2="92"/><line x1="118" y1="104" x2="146" y2="104"/>
+    <line x1="196" y1="70" x2="226" y2="74"/><line x1="200" y1="82" x2="222" y2="85"/>
+  </g>
+  <!-- It -->
+  <circle cx="172" cy="98" r="34" fill="url(#ut-glow)"/>
+  <circle cx="172" cy="98" r="22" fill="none" stroke="#ff4d5e" stroke-width="3"/>
+  <circle cx="172" cy="98" r="16" fill="#e8463c" stroke="#ffc43d" stroke-width="3"/>
+  <text x="172" y="72" text-anchor="middle" font-family="Bebas Neue, Arial Narrow, sans-serif" font-size="18" fill="#ff4d5e">IT</text>
+  <!-- runner being chased -->
+  <circle cx="246" cy="80" r="16" fill="#2f7fe0" stroke="#b05cff" stroke-width="3"/>
+  <circle cx="241" cy="75" r="6" fill="#fff" opacity=".25"/>
+  <!-- others -->
+  <circle cx="322" cy="50" r="13" fill="#3ec98a" stroke="#9aa7b4" stroke-width="3"/>
+  <circle cx="92" cy="132" r="13" fill="#ffb547" stroke="#3d8bff" stroke-width="3"/>
+  <!-- coin -->
+  <circle cx="290" cy="146" r="7" fill="#ffc43d"/><circle cx="288" cy="144" r="2.5" fill="#fff1b0"/>
+</svg>
+    </div>
+    <div class="body">
+      <div class="name">Ultimate Tag</div>
+      <div class="kind">Elimination Tag</div>
+      <p class="desc">Whoever is It when the clock runs out is gone, and the last one standing wins. Every player has a special move - dash, blink, ghost, freeze or shove. Win coins to upgrade your players or rip open packs from Bronze up to Ultimate.</p>
+      <div class="meta">
+        <span class="pill">1 player</span>
         <span class="pill">Offline</span>
         <span class="pill">Gamepad or touch</span>
       </div>
