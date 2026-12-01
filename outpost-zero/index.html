@@ -282,9 +282,10 @@ label.set input[type=checkbox]{accent-color:var(--signal);width:16px;height:16px
     </div>
     <div class="sec"><div class="k">MODE</div><div class="chips" id="modeChips"></div></div>
     <div class="sec" id="squadRow"><div class="k">SQUAD SIZE</div><div class="chips" id="squadChips"></div></div>
-    <div class="sec"><div class="k">BOTS</div><div class="chips" id="diffChips"></div></div>
-    <div class="sec"><div class="k">CROWD</div><div class="chips" id="crowdChips"></div></div>
-    <div class="sec"><div class="k">MAP</div><div class="chips" id="mapChips"></div></div>
+    <div class="sec" id="rangeRow" hidden><div class="k">TARGETS</div><div class="chips" id="rangeChips"></div></div>
+    <div class="sec" id="diffRow"><div class="k">BOTS</div><div class="chips" id="diffChips"></div></div>
+    <div class="sec" id="crowdRow"><div class="k">CROWD</div><div class="chips" id="crowdChips"></div></div>
+    <div class="sec" id="mapRow"><div class="k">MAP</div><div class="chips" id="mapChips"></div></div>
     <div class="row sec">
       <button class="go" id="play">Play vs bots</button>
       <button class="alt" id="hostBtn">Host online</button>
@@ -1774,6 +1775,34 @@ function buildPolar(B) {
   for (let i = 0, n = 0; i < 500 && n < 60; i++) { const x = B.R(-100, 0), z = B.R(-100, 100); if (Math.hypot(x, z) < 36) continue; if (B.mirror(x, z, 1.6, (px, pz) => B.tree(px, pz, 'snow'))) n++; }
   B.mountains(world.half + 50, world.half + 90, [0xdfe6ec, 0xc5ced5, 0xa9b3bb], 40, 80);
 }
+/* ---------- Practice range: a shooting line, distance markers, cover in the field ---------- */
+const RANGE_LINE = 52, RANGE_MARKS = [10, 25, 50, 75, 100];
+function rangeSign(text, x, z) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#f2efe6'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#c0392b'; g.fillRect(0, 0, 256, 16); g.fillRect(0, 112, 256, 16);
+  g.fillStyle = '#1d2024'; g.font = '700 64px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 66);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
+  m.position.set(x, heightAt(x, z) + 3.2, z); scene.add(m); world.objs.push(m);
+}
+function buildRange(B) {
+  const H = world.half;
+  B.fence(3.2, 0x8a8478);
+  B.box(0, -H + 3, H * 2, 2, 9, 0x7d6e58); // the backstop
+  for (const d of RANGE_MARKS) {
+    const z = RANGE_LINE - d;
+    for (const x of [-34, 34]) { B.box(x, z, 0.25, 0.25, 2.4, 0x5a4a3a); rangeSign(d + ' m', x, z); }
+  }
+  // the shooting line: a bench and sandbags
+  B.box(7, RANGE_LINE + 1.5, 3.2, 1.1, 1.0, 0x6b4e34);
+  for (let i = 0; i < 6; i++) B.box(-9 + i * 1.3, RANGE_LINE - 2.2, 1.2, 0.8, 0.7, 0x8a7d5c);
+  // cover in the field, for targets to strafe around
+  for (const [x, z, l, al] of [[-14, 30, 4, true], [12, 18, 5, true], [-6, 6, 3, false], [20, -6, 4, true], [-22, -14, 5, true], [4, -30, 4, true], [-10, -40, 3, false], [26, 34, 3, false]])
+    B.wall(x, z, l, al, 1.2, [0x9b9585, 0x8b8f80]);
+  for (const [x, z] of [[-28, 22], [16, 2], [-18, -26], [30, -36], [-4, 20]]) B.crate(x, z, Math.abs(x) > 20);
+  B.container(-34, -2, true, 6, 1, 0x2f6fa8); B.car(28, 14, true, 0x6f7a3e);
+  for (let i = 0, n = 0; i < 300 && n < 40; i++) { const x = B.R(-H + 4, H - 4), z = B.R(-H + 6, H - 4); if (Math.abs(x) < H - 10 && z < RANGE_LINE + 6) continue; if (isClear(x, z, 1.6)) { B.tree(x, z, 'leaf'); n++; } }
+  B.mountains(world.half + 90, world.half + 140, [0x7f8c6d, 0x8a8f86], 25, 50);
+}
 const streetDist = v => Math.abs(v - Math.round(v / 30) * 30);
 const MAPS = {
   valley: { name: 'Valley', blurb: 'Huge open valley, town in the middle', half: 200, axis: 'x', sky: 0xb4ccd8, fog: [80, 340], hemi: [0xdcefff, 0x5d6b3c, 0.78], sun: [0xfff0d4, 0.9],
@@ -1847,8 +1876,13 @@ const MAPS = {
     h: polarH,
     ground: (c, h, n, x, z) => Math.hypot(x, z) < 27 ? c.setHSL(0.55, 0.35, 0.78 + n * 0.04) : c.setHSL(0.58, 0.16, Math.min(0.93, 0.82 + n * 0.06 + h * 0.01)),
     build: buildPolar, snow: true },
+  range: { name: 'Practice range', blurb: 'Targets at 10 to 100 m', half: 70, axis: 'z', hidden: true, sky: 0xbfd2de, fog: [90, 320], hemi: [0xe4f0f8, 0x5f6b4a, 0.85], sun: [0xfff2d8, 0.95],
+    h: () => 0, seg: 3.5,
+    ground: (c, h, n, x, z) => RANGE_MARKS.some(d => Math.abs(z - (RANGE_LINE - d)) < 0.55) ? c.setHex(0xf4f1e8) : Math.abs(z - RANGE_LINE) < 0.4 ? c.setHex(0xc0392b) : c.setHSL(0.24 + n * 0.04, 0.32, 0.4 + n * 0.05),
+    build: buildRange, grass: 1500, noGrass: (x, z) => RANGE_MARKS.some(d => Math.abs(z - (RANGE_LINE - d)) < 0.6) },
 };
-const MAP_IDS = Object.keys(MAPS);
+// the practice range is only for Practice mode, so it stays out of the map list
+const MAP_IDS = Object.keys(MAPS).filter(k => !MAPS[k].hidden);
 
 function clearWorld() {
   for (const o of world.objs) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
@@ -2899,8 +2933,9 @@ function updateNades(dt) {
     if (s.t > 11.5) { s.puffs.forEach(pf => { scene.remove(pf); pf.material.dispose(); }); smokes.splice(i, 1); }
   }
   if (P.stunT > 0) P.stunT = Math.max(0, P.stunT - dt);
+  updateDmgNums(dt);
 }
-function clearNades() { nades.forEach(n => scene.remove(n.m)); nades.length = 0; smokes.forEach(s => s.puffs.forEach(pf => { scene.remove(pf); pf.material.dispose(); })); smokes.length = 0; P.stunT = 0; }
+function clearNades() { dmgNums.forEach(n => { scene.remove(n.sp); n.sp.material.map.dispose(); n.sp.material.dispose(); }); dmgNums.length = 0; nades.forEach(n => scene.remove(n.m)); nades.length = 0; smokes.forEach(s => s.puffs.forEach(pf => { scene.remove(pf); pf.material.dispose(); })); smokes.length = 0; P.stunT = 0; }
 // smoke stops sight lines: bots, and the aim assist, cannot see through it
 function smokeBlocks(a, b) {
   for (const s of smokes) {
@@ -2968,6 +3003,25 @@ function detonate(kind, p, mine) {
   // your own grenade can hurt you too, as in Warzone
   const dp = Math.hypot(P.pos.x - p.x, P.pos.z - p.z, (P.feet + 1) - p.y);
   if (P.alive && dp < def.r && hasLOS(_eye, _tgt.set(P.pos.x, P.feet + 1.2, P.pos.z))) hurt(def.dmg * 0.7 * (1 - dp / def.r), p.clone(), 'nade');
+}
+
+/* ---------- damage numbers, on the practice range ---------- */
+const dmgNums = [];
+function dmgNumber(p, n, head, killed) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+  x.font = '700 42px Barlow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 7; x.strokeStyle = 'rgba(0,0,0,.75)';
+  const t = String(Math.round(n)); x.strokeText(t, 64, 34); x.fillStyle = killed ? '#ff5c4d' : head ? '#ffd447' : '#ffffff'; x.fillText(t, 64, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false }));
+  const d = camera.position.distanceTo(p); sp.scale.set(.45 + d * .028, .22 + d * .014, 1);
+  sp.position.copy(p); sp.position.x += R(-.15, .15); sp.position.y += .15; sp.renderOrder = 6; scene.add(sp);
+  dmgNums.push({ sp, t: 0, d });
+}
+function updateDmgNums(dt) {
+  for (let i = dmgNums.length - 1; i >= 0; i--) {
+    const n = dmgNums[i]; n.t += dt;
+    n.sp.position.y += dt * (0.6 + n.d * 0.012); n.sp.material.opacity = Math.max(0, 1 - n.t / 0.9);
+    if (n.t > 0.9) { scene.remove(n.sp); n.sp.material.map.dispose(); n.sp.material.dispose(); dmgNums.splice(i, 1); }
+  }
 }
 
 /* ---- 40-actors.js ---- */
@@ -3354,7 +3408,7 @@ class Bot {
     this.team = team; this.ally = !!opt.ally; this.kind = 'bot';
     this.name = opt.name || ('UNIT-' + String(botSerial++).padStart(2, '0'));
     this.gun = BOT_GUNS[opt.gun] ? opt.gun : BOT_GUN_IDS[(Math.random() * BOT_GUN_IDS.length) | 0];
-    this.k = 0; this.d = 0;
+    this.k = 0; this.d = 0; this.dummy = !!opt.dummy;
     this.pos = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.lastKnown = new THREE.Vector3();
     this.spawn(x, z, opt.drop);
   }
@@ -3421,6 +3475,7 @@ class Bot {
     this.rb.group.visible = cd < scene.fog.far * 0.95;
     if (this.far && !this.dropping) { this.lodAcc = (this.lodAcc || 0) + dt; if (this.lodAcc < 0.075) return; dt = this.lodAcc; this.lodAcc = 0; }
     const diff = DIFF[G.diff] || DIFF.normal, gun = BOT_GUNS[this.gun];
+    if (this.dummy) { this.dummyUpdate(dt); return; }
     // parachute in
     if (this.dropping) {
       const mx = this.goal.x - this.pos.x, mz = this.goal.z - this.pos.z, ml = Math.hypot(mx, mz) || 1;
@@ -3522,8 +3577,43 @@ class Bot {
     if (heard < 220) tracer(m, target, true);
     if (heard < 180 || t.isPlayer) sndShot(gun.snd, heard);
   }
+
+  // Practice-range target: moves the way a player would - walks, strafes left
+  // and right, crouches, jumps - always facing you, and never shoots.
+  dummyUpdate(dt) {
+    const mode = (G.rules && G.rules.move) || 'strafe', H = world.half - 7;
+    this.yaw = Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z);
+    this.mT = (this.mT || 0) - dt;
+    if (this.mT <= 0) {
+      if (mode === 'stand') { this.mDir = 0; this.mFwd = 0; this.mT = R(2, 4); this.crT = Math.random() < .2 ? R(.8, 1.6) : 0; }
+      else if (mode === 'walk') { this.mDir = Math.random() < .5 ? -1 : 1; this.mFwd = R(-.4, .4); this.mT = R(1.8, 4.5); this.crT = 0; }
+      else if (mode === 'strafe') { this.mDir = -(this.mDir || 1); this.mFwd = 0; this.mT = R(.35, .95); this.crT = Math.random() < .18 ? R(.4, .8) : 0; }
+      else { this.mDir = Math.random() < .72 ? -(this.mDir || 1) : (this.mDir || 1); this.mFwd = Math.random() < .15 ? (Math.random() < .5 ? 1 : -1) : 0; this.mT = R(.2, .7);
+        if (Math.random() < .22 && !this.jv) this.jv = 6.2; this.crT = Math.random() < .25 ? R(.25, .6) : 0; }
+    }
+    const speed = { stand: 0, walk: 2.6, strafe: 5.0, pro: 6.3 }[mode] || 0;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = fz, rz = -fx;
+    const ox = this.pos.x, oz = this.pos.z, crouch = (this.crT || 0) > 0;
+    if (crouch) this.crT -= dt;
+    const sp = speed * (crouch ? .45 : 1), md = this.mDir || 0, mf = (this.mFwd || 0) * .6;
+    this.pos.x += (rx * md + fx * mf) * sp * dt; this.pos.z += (rz * md + fz * mf) * sp * dt;
+    if (Math.abs(this.pos.x) > H) { this.pos.x = Math.sign(this.pos.x) * H; this.mDir = -md; }
+    const zMax = RANGE_LINE - 8, zMin = -world.half + 9;
+    if (this.pos.z > zMax || this.pos.z < zMin) { this.pos.z = clamp(this.pos.z, zMin, zMax); this.mFwd = -(this.mFwd || 0); }
+    resolve(this.pos, .5, this.feet, 2.1);
+    if (Math.hypot(this.pos.x - ox, this.pos.z - oz) < sp * dt * .3 && sp > 0) this.mT = 0; // walked into cover: change direction
+    const g = groundAt(this.pos.x, this.pos.z, this.feet + 1);
+    this.jv = (this.jv || 0) - 18 * dt; this.feet += this.jv * dt;
+    if (this.feet <= g) { this.feet = g; this.jv = 0; }
+    const bob = animateRobot(this.rb, Math.hypot(this.pos.x - ox, this.pos.z - oz), dt);
+    if (crouch) { this.rb.legs[0].rotation.x = this.rb.legs[1].rotation.x = -1.1; this.rb.knees[0].rotation.x = this.rb.knees[1].rotation.x = 1.9; }
+    this.rb.group.position.set(this.pos.x, this.feet + (crouch ? -.4 : bob), this.pos.z);
+    this.rb.group.rotation.y = this.yaw;
+    if (this.flash > 0) { this.flash -= dt; const e = Math.max(0, this.flash / .12); this.rb.mb.emissive.setRGB(e, e, e); }
+  }
   damage(n, head, src) {
     if (this.dead) return false;
+    if (this.firstHitT == null && src && src.isPlayer) this.firstHitT = G.time; // for the range's time-to-kill
     if (this.armor > 0 && src !== 'zone') { const ab = Math.min(this.armor, n * 0.6); this.armor -= ab; n -= ab; }
     this.hp -= n;
     if (src && src !== 'zone') {
@@ -3953,7 +4043,7 @@ function zoneDraw() {
 /* ---------- getting hurt (vs bots; online the host decides) ---------- */
 let vignT = 0;
 function hurt(n, from, src) {
-  if (!P.alive || G.mode !== 'bots') return;
+  if (!P.alive || G.mode !== 'bots' || (G.rules && G.rules.kind === 'range')) return;
   P.lastHurt = G.time;
   if (P.armor > 0 && src !== 'zone') { const was = P.armor, ab = Math.min(P.armor, n); P.armor -= ab; n -= ab; if (Math.ceil(P.armor / 50) < Math.ceil(was / 50)) plateBreak(); }
   P.hp -= n; padRumble(.6, .3, 120);
@@ -4032,7 +4122,7 @@ function fire() {
       if (ud.remote) { const av = MP.avatars.get(ud.remote); if (!av || !av.alive || av.team === MP.team) { puff(h.point.clone(), 0xd9d3c4, .2); continue; } }
       else if (ud.bot.team === PL.team || ud.bot.dead) { puff(h.point.clone(), 0xd9d3c4, .2); continue; }
       const head = ud.part === 'head';
-      const acc = hitsBy.get(target) || { dmg: 0, head: false };
+      const acc = hitsBy.get(target) || { dmg: 0, head: false, point: h.point.clone() };
       acc.dmg += s.dmg * (head ? s.head : 1) * falloff(s, h.distance); acc.head = acc.head || head;
       hitsBy.set(target, acc);
       sparks(h.point, 3); puff(h.point.clone(), 0xffc766, .2);
@@ -4048,7 +4138,7 @@ function fire() {
     let killed = false, head = false;
     for (const [t, a] of hitsBy) {
       head = head || a.head;
-      if (t instanceof Bot) killed = t.damage(a.dmg, a.head, PL) || killed;
+      if (t instanceof Bot) { const k = t.damage(a.dmg, a.head, PL); killed = k || killed; if (G.rules && G.rules.kind === 'range') dmgNumber(a.point, a.dmg, a.head, k); }
       else mpSend({ t: 'hit', v: t, d: Math.round(a.dmg), h: a.head ? 1 : 0 });
     }
     hitMarker(killed);
@@ -4272,7 +4362,8 @@ function dmgArc(from) {
   $('dmg').appendChild(d); setTimeout(() => d.remove(), 1100);
 }
 const tagHtml = (name, team) => `<span style="color:${teamCss(team)}">${escHtml(name)}</span>`;
-const MODE_NAMES = { br: 'Battle royale', tdm: 'Team deathmatch', ffa: 'Free-for-all' };
+const MODE_NAMES = { br: 'Battle royale', tdm: 'Team deathmatch', ffa: 'Free-for-all', range: 'Practice range' };
+const RANGE_MOVES = { stand: 'Standing targets', walk: 'Walking targets', strafe: 'Strafing targets', pro: 'Pro targets' };
 const SQUAD_NAMES = ['', 'Solos', 'Duos', 'Trios', 'Squads'];
 function modeLabel(r) { return r.kind === 'br' ? `Battle royale · ${SQUAD_NAMES[r.squad]}` : MODE_NAMES[r.kind]; }
 
@@ -4469,14 +4560,21 @@ function startOffline() {
   const ru = G.rules;
   G.mode = 'bots';
   clearOffline();
-  if (world.id !== G.map) loadMap(G.map);
+  const mapId = ru.kind === 'range' ? 'range' : G.map;
+  if (world.id !== mapId) loadMap(mapId);
   G.over = false; G.time = 0; G.stats = { kills: 0, heads: 0, shots: 0, hits: 0, deaths: 0 };
   PL.team = 0; P.armor = 0;
   botSerial = 1; zoneMesh.visible = false;
   equip();
   const H = world.half;
-  spawnVehicles((Math.random() * 4e9) >>> 0);
-  if (ru.kind === 'br') {
+  if (ru.kind !== 'range') spawnVehicles((Math.random() * 4e9) >>> 0);
+  if (ru.kind === 'range') {
+    OFF.endAt = 1e12; OFF.ttk = []; OFF.gearT = 0;
+    resetPlayer(0, RANGE_LINE + 1, 0); P.yaw = 0;
+    const n = ru.move === 'stand' ? 7 : 6;
+    for (let i = 0; i < n; i++) { const [x, z] = rangeSpot(); const b = new Bot(x, z, 1, { dummy: true, name: 'TARGET-' + String(i + 1).padStart(2, '0') }); b.firstHitT = null; bots.push(b); }
+    feed('Practice range · targets never shoot back · ammo never runs out');
+  } else if (ru.kind === 'br') {
     const N = ru.squad, base = clamp(Math.round((10 + H / 200 * 22) * G.crowd), 10, clamp(Math.round(H * 0.4), 16, 120)), T = Math.max(2, Math.floor(base / N));
     OFF.teams = T;
     zoneSetup(R(-0.17, 0.17) * H, R(-0.17, 0.17) * H);
@@ -4529,6 +4627,11 @@ function onBotKilled(b, src, head) {
     if (perkOn('scavenger')) { guns.forEach(g => g.reserveLeft = Math.min(g.s.reserve * 2, g.reserveLeft + g.s.mag)); if (ru.kind === 'br' && P.plates < MAX_PLATES && Math.random() < .5) P.plates++; toast('+ SCAVENGED'); }
     beep(880, .12, .14, 'triangle'); beep(1320, .1, .1, 'triangle', .06);
   } else if (src && src !== 'zone') src.k++;
+  if (ru.kind === 'range') {
+    if (src && src.isPlayer) { const ttk = b.firstHitT != null ? G.time - b.firstHitT : 0; OFF.ttk.push(ttk); feed(`You → ${tagHtml(b.name, b.team)}${head ? ' · headshot' : ''} · ${ttk.toFixed(2)} s`); }
+    afterTimer(.8, () => { if (G.mode !== 'bots' || !G.rules || G.rules.kind !== 'range') return; const [x, z] = rangeSpot(); b.spawn(x, z, 0); b.firstHitT = null; });
+    return;
+  }
   feed(src === 'zone' ? `${tagHtml(b.name, b.team)} lost to the zone` : `${tagHtml(nameOfSrc(src), teamOfSrc(src))} → ${tagHtml(b.name, b.team)}${head ? ' · headshot' : ''}`);
   if (b.ally) feed(`${escHtml(b.name)} is down`);
   const r = Math.random(); if (r < .55) spawnLoot('ammo', b.pos.x, b.pos.z); else if (r < .8 && ru.kind === 'br') spawnLoot('armor', b.pos.x, b.pos.z);
@@ -4578,6 +4681,11 @@ function updateOffline(dt) {
     const mine = G.rules.kind === 'tdm' ? OFF.score[0] >= OFF.score[1] : ffaRank() === 1;
     afterTimer(.5, () => endOffline(mine));
   }
+  if (G.rules.kind === 'range') {
+    // endless ammo, and the grenades come back a few seconds after you throw them
+    guns.forEach(g => { g.reserveLeft = g.s.reserve; });
+    if (gear.lethal < 1 || gear.tactical < 1) { OFF.gearT += dt; if (OFF.gearT > 4) { resetGear(); OFF.gearT = 0; } } else OFF.gearT = 0;
+  }
   updateLoot(dt); updateCrates(dt);
   if (P.alive && G.time - P.lastHurt > (perkOn('quickfix') ? 2.5 : 4.5) && P.hp < 100) P.hp = Math.min(100, P.hp + (perkOn('quickfix') ? 40 : 22) * dt);
 }
@@ -4589,6 +4697,16 @@ function botsView() {
     if (b.dead) continue;
     if (b.team === PL.team) dots.push({ x: b.pos.x, z: b.pos.z, col: teamCss(b.team) });
     else if (G.time - b.lastFired < 2.5) dots.push({ x: b.pos.x, z: b.pos.z, col: '#ff5c4d', r: 3.6 });
+  }
+  if (ru.kind === 'range') {
+    const s = G.stats, avg = OFF.ttk.length ? OFF.ttk.reduce((a, b) => a + b, 0) / OFF.ttk.length : 0;
+    chips.push({ k: 'ACCURACY', v: s.shots ? Math.round(s.hits / s.shots * 100) + '%' : '—' });
+    chips.push({ k: 'HITS / SHOTS', v: `${s.hits}/${s.shots}` });
+    chips.push({ k: 'KILLS', v: String(s.kills) });
+    chips.push({ k: 'HEADSHOTS', v: s.kills ? Math.round(s.heads / s.kills * 100) + '%' : '—' });
+    chips.push({ k: 'AVG KILL TIME', v: avg ? avg.toFixed(2) + ' s' : '—' });
+    return { chips, squad: [], board: () => `<div class="eyebrow" style="margin-bottom:8px">Practice range · ${RANGE_MOVES[G.rules.move] || ''}</div><p>Accuracy ${s.shots ? Math.round(s.hits / s.shots * 100) : 0}% · ${s.kills} kills · ${s.heads} headshots · fastest kill ${OFF.ttk.length ? Math.min(...OFF.ttk).toFixed(2) + ' s' : '—'}</p>`,
+      armor: false, dots: [], spec: null, respawnIn: null, respawnWho: '' };
   }
   if (ru.kind === 'br') {
     const alive = teamsAlive();
@@ -4636,6 +4754,16 @@ function endOffline(won) {
   $('st').textContent = fmt(G.time);
   $('again').textContent = 'Play again'; $('again').hidden = false; $('endTeams').hidden = true; $('endStatus').textContent = '';
   $('hud').hidden = true; $('end').hidden = false;
+}
+// a spot in the field for a target: 12 to 100 m from the line, clear, and apart from the others
+function rangeSpot() {
+  for (let i = 0; i < 80; i++) {
+    const d = R(12, 100), x = R(-world.half * 0.72, world.half * 0.72), z = RANGE_LINE - d;
+    if (!isClear(x, z, 1.2)) continue;
+    if (bots.some(b => !b.dead && Math.hypot(b.pos.x - x, b.pos.z - z) < 6)) continue;
+    return [x, z];
+  }
+  return [R(-20, 20), RANGE_LINE - 30];
 }
 
 /* ---- 56-online.js ---- */
@@ -5637,14 +5765,16 @@ function refreshBest() { $('loSummary').textContent = loadout.map(sl => GUNS[sl.
 refreshBest();
 
 /* ---------- chips: mode, squad size, bots, map ---------- */
-const OFF_LIMITS = { tdm: 30, ffa: 20, br: 0 };
-const offRules = { kind: store.get('offKind', 'br'), squad: store.get('offSquad', 1) };
+const OFF_LIMITS = { tdm: 30, ffa: 20, br: 0, range: 0 };
+const offRules = { kind: store.get('offKind', 'br'), squad: store.get('offSquad', 1), move: store.get('rangeMove', 'strafe') };
+if (!RANGE_MOVES[offRules.move]) offRules.move = 'strafe';
 if (!MODE_NAMES[offRules.kind]) offRules.kind = 'br';
 offRules.squad = clamp(offRules.squad | 0 || 1, 1, 4);
 function chipRow(items, sel, attr, disabled) {
   return items.map(([v, label, sub]) => `<button data-${attr}="${v}" class="${String(v) === String(sel) ? 'on' : ''}"${disabled ? ' disabled' : ''}><b>${label}</b>${sub || ''}</button>`).join('');
 }
-const MODE_ITEMS = [['br', 'Battle royale', 'Drop in, loot crates, last squad standing'], ['tdm', 'Team deathmatch', 'Two teams, respawns, first to the kill limit'], ['ffa', 'Free-for-all', 'Everyone for themselves']];
+const MODE_ITEMS = [['br', 'Battle royale', 'Drop in, loot crates, last squad standing'], ['tdm', 'Team deathmatch', 'Two teams, respawns, first to the kill limit'], ['ffa', 'Free-for-all', 'Everyone for themselves'], ['range', 'Practice range', 'Moving targets that never shoot back']];
+const RANGE_ITEMS = [['stand', 'Standing', 'Still, for first shots'], ['walk', 'Walking', 'Slow movers'], ['strafe', 'Strafing', 'Side to side, like a real fight'], ['pro', 'Pro', 'Fast strafes, jumps and crouches']];
 const SQUAD_ITEMS = [[1, 'Solos', 'Just you'], [2, 'Duos', 'Squads of 2'], [3, 'Trios', 'Squads of 3'], [4, 'Squads', 'Squads of 4']];
 const CROWD_ITEMS = [[1, 'Normal', 'The usual number'], [2, 'Lots', 'About twice as many'], [3, 'Swarm', 'Three times, up to 120']];
 const DIFF_ITEMS = Object.entries(DIFF).map(([k, d]) => [k, d.name, k === 'easy' ? 'Slow to react' : k === 'normal' ? 'A fair fight' : 'Sharp and fast']);
@@ -5653,12 +5783,16 @@ function renderMenu() {
   $('modeChips').innerHTML = chipRow(MODE_ITEMS, offRules.kind, 'mode');
   $('squadChips').innerHTML = chipRow(SQUAD_ITEMS, offRules.squad, 'squad');
   $('squadRow').hidden = offRules.kind !== 'br';
+  const range = offRules.kind === 'range';
+  $('rangeRow').hidden = !range; $('diffRow').hidden = range; $('crowdRow').hidden = range; $('mapRow').hidden = range;
+  $('rangeChips').innerHTML = chipRow(RANGE_ITEMS, offRules.move, 'move');
   $('diffChips').innerHTML = chipRow(DIFF_ITEMS, G.diff, 'diff');
   $('crowdChips').innerHTML = chipRow(CROWD_ITEMS, G.crowd, 'crowd');
   $('mapChips').innerHTML = mapChipsHtml(G.map, false);
-  $('play').textContent = offRules.kind === 'br' ? `Play ${SQUAD_NAMES[offRules.squad].toLowerCase()} vs bots` : `Play ${MODE_NAMES[offRules.kind].toLowerCase()} vs bots`;
+  $('play').textContent = range ? 'Start practice' : offRules.kind === 'br' ? `Play ${SQUAD_NAMES[offRules.squad].toLowerCase()} vs bots` : `Play ${MODE_NAMES[offRules.kind].toLowerCase()} vs bots`;
 }
 $('modeChips').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (!b) return; offRules.kind = b.dataset.mode; store.set('offKind', offRules.kind); renderMenu(); });
+$('rangeChips').addEventListener('click', e => { const b = e.target.closest('button[data-move]'); if (!b) return; offRules.move = b.dataset.move; store.set('rangeMove', offRules.move); renderMenu(); });
 $('squadChips').addEventListener('click', e => { const b = e.target.closest('button[data-squad]'); if (!b) return; offRules.squad = +b.dataset.squad; store.set('offSquad', offRules.squad); renderMenu(); });
 $('crowdChips').addEventListener('click', e => { const b = e.target.closest('button[data-crowd]'); if (!b) return; G.crowd = +b.dataset.crowd; store.set('crowd', G.crowd); renderMenu(); });
 $('diffChips').addEventListener('click', e => { const b = e.target.closest('button[data-diff]'); if (!b) return; G.diff = b.dataset.diff; store.set('diff', G.diff); renderMenu(); });
@@ -5798,7 +5932,7 @@ function netReset() {
   MP.me = null; MP.players = new Map(); MP.state = 'idle'; MP.lobby = null; FPS.ping = null;
 }
 function startOfflineGame() {
-  G.rules = { kind: offRules.kind, squad: offRules.kind === 'br' ? offRules.squad : 1, limit: OFF_LIMITS[offRules.kind] };
+  G.rules = { kind: offRules.kind, squad: offRules.kind === 'br' ? offRules.squad : 1, limit: OFF_LIMITS[offRules.kind], move: offRules.move };
   uiEnterGame(false); startOffline();
 }
 $('quitBtn').addEventListener('click', () => { if (G.mode === 'net') netReset(); toMenu(); });
@@ -6013,7 +6147,7 @@ loadMap(G.map);
   if (j && /^[A-Za-z]{4}$/.test(j)) { showOnly('joinov'); $('joinCode').value = j.toUpperCase(); uiJoinStatus('Check your name on the main menu, then press Join.'); }
 }
 // Test hook for driving the game from a script; only exists with ?ozdebug in the address.
-if (/[?&]ozdebug\b/.test(location.search)) window.__oz = { world, P, G, MP, HS, bots: () => bots, crates: () => crates, groundGuns: () => groundGuns, guns: () => guns, fire: () => fire(), mpSend, interact, loadMap, FPS };
+if (/[?&]ozdebug\b/.test(location.search)) window.__oz = { world, P, G, MP, HS, bots: () => bots, crates: () => crates, groundGuns: () => groundGuns, guns: () => guns, fire: () => fire(), mpSend, interact, loadMap, FPS, step: dt => { update(dt); scene.updateMatrixWorld(); camera.updateMatrixWorld(); } };
 requestAnimationFrame(frame);
 addEventListener('keydown', e => { if (bindCapture || e.code !== 'Escape' || $('controls').hidden) return; if (padCapture) { padCapture = null; renderPadBinds(); } else closeControls(); });
 

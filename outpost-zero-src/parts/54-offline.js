@@ -28,14 +28,21 @@ function startOffline() {
   const ru = G.rules;
   G.mode = 'bots';
   clearOffline();
-  if (world.id !== G.map) loadMap(G.map);
+  const mapId = ru.kind === 'range' ? 'range' : G.map;
+  if (world.id !== mapId) loadMap(mapId);
   G.over = false; G.time = 0; G.stats = { kills: 0, heads: 0, shots: 0, hits: 0, deaths: 0 };
   PL.team = 0; P.armor = 0;
   botSerial = 1; zoneMesh.visible = false;
   equip();
   const H = world.half;
-  spawnVehicles((Math.random() * 4e9) >>> 0);
-  if (ru.kind === 'br') {
+  if (ru.kind !== 'range') spawnVehicles((Math.random() * 4e9) >>> 0);
+  if (ru.kind === 'range') {
+    OFF.endAt = 1e12; OFF.ttk = []; OFF.gearT = 0;
+    resetPlayer(0, RANGE_LINE + 1, 0); P.yaw = 0;
+    const n = ru.move === 'stand' ? 7 : 6;
+    for (let i = 0; i < n; i++) { const [x, z] = rangeSpot(); const b = new Bot(x, z, 1, { dummy: true, name: 'TARGET-' + String(i + 1).padStart(2, '0') }); b.firstHitT = null; bots.push(b); }
+    feed('Practice range · targets never shoot back · ammo never runs out');
+  } else if (ru.kind === 'br') {
     const N = ru.squad, base = clamp(Math.round((10 + H / 200 * 22) * G.crowd), 10, clamp(Math.round(H * 0.4), 16, 120)), T = Math.max(2, Math.floor(base / N));
     OFF.teams = T;
     zoneSetup(R(-0.17, 0.17) * H, R(-0.17, 0.17) * H);
@@ -88,6 +95,11 @@ function onBotKilled(b, src, head) {
     if (perkOn('scavenger')) { guns.forEach(g => g.reserveLeft = Math.min(g.s.reserve * 2, g.reserveLeft + g.s.mag)); if (ru.kind === 'br' && P.plates < MAX_PLATES && Math.random() < .5) P.plates++; toast('+ SCAVENGED'); }
     beep(880, .12, .14, 'triangle'); beep(1320, .1, .1, 'triangle', .06);
   } else if (src && src !== 'zone') src.k++;
+  if (ru.kind === 'range') {
+    if (src && src.isPlayer) { const ttk = b.firstHitT != null ? G.time - b.firstHitT : 0; OFF.ttk.push(ttk); feed(`You → ${tagHtml(b.name, b.team)}${head ? ' · headshot' : ''} · ${ttk.toFixed(2)} s`); }
+    afterTimer(.8, () => { if (G.mode !== 'bots' || !G.rules || G.rules.kind !== 'range') return; const [x, z] = rangeSpot(); b.spawn(x, z, 0); b.firstHitT = null; });
+    return;
+  }
   feed(src === 'zone' ? `${tagHtml(b.name, b.team)} lost to the zone` : `${tagHtml(nameOfSrc(src), teamOfSrc(src))} → ${tagHtml(b.name, b.team)}${head ? ' · headshot' : ''}`);
   if (b.ally) feed(`${escHtml(b.name)} is down`);
   const r = Math.random(); if (r < .55) spawnLoot('ammo', b.pos.x, b.pos.z); else if (r < .8 && ru.kind === 'br') spawnLoot('armor', b.pos.x, b.pos.z);
@@ -137,6 +149,11 @@ function updateOffline(dt) {
     const mine = G.rules.kind === 'tdm' ? OFF.score[0] >= OFF.score[1] : ffaRank() === 1;
     afterTimer(.5, () => endOffline(mine));
   }
+  if (G.rules.kind === 'range') {
+    // endless ammo, and the grenades come back a few seconds after you throw them
+    guns.forEach(g => { g.reserveLeft = g.s.reserve; });
+    if (gear.lethal < 1 || gear.tactical < 1) { OFF.gearT += dt; if (OFF.gearT > 4) { resetGear(); OFF.gearT = 0; } } else OFF.gearT = 0;
+  }
   updateLoot(dt); updateCrates(dt);
   if (P.alive && G.time - P.lastHurt > (perkOn('quickfix') ? 2.5 : 4.5) && P.hp < 100) P.hp = Math.min(100, P.hp + (perkOn('quickfix') ? 40 : 22) * dt);
 }
@@ -148,6 +165,16 @@ function botsView() {
     if (b.dead) continue;
     if (b.team === PL.team) dots.push({ x: b.pos.x, z: b.pos.z, col: teamCss(b.team) });
     else if (G.time - b.lastFired < 2.5) dots.push({ x: b.pos.x, z: b.pos.z, col: '#ff5c4d', r: 3.6 });
+  }
+  if (ru.kind === 'range') {
+    const s = G.stats, avg = OFF.ttk.length ? OFF.ttk.reduce((a, b) => a + b, 0) / OFF.ttk.length : 0;
+    chips.push({ k: 'ACCURACY', v: s.shots ? Math.round(s.hits / s.shots * 100) + '%' : '—' });
+    chips.push({ k: 'HITS / SHOTS', v: `${s.hits}/${s.shots}` });
+    chips.push({ k: 'KILLS', v: String(s.kills) });
+    chips.push({ k: 'HEADSHOTS', v: s.kills ? Math.round(s.heads / s.kills * 100) + '%' : '—' });
+    chips.push({ k: 'AVG KILL TIME', v: avg ? avg.toFixed(2) + ' s' : '—' });
+    return { chips, squad: [], board: () => `<div class="eyebrow" style="margin-bottom:8px">Practice range · ${RANGE_MOVES[G.rules.move] || ''}</div><p>Accuracy ${s.shots ? Math.round(s.hits / s.shots * 100) : 0}% · ${s.kills} kills · ${s.heads} headshots · fastest kill ${OFF.ttk.length ? Math.min(...OFF.ttk).toFixed(2) + ' s' : '—'}</p>`,
+      armor: false, dots: [], spec: null, respawnIn: null, respawnWho: '' };
   }
   if (ru.kind === 'br') {
     const alive = teamsAlive();
@@ -195,4 +222,14 @@ function endOffline(won) {
   $('st').textContent = fmt(G.time);
   $('again').textContent = 'Play again'; $('again').hidden = false; $('endTeams').hidden = true; $('endStatus').textContent = '';
   $('hud').hidden = true; $('end').hidden = false;
+}
+// a spot in the field for a target: 12 to 100 m from the line, clear, and apart from the others
+function rangeSpot() {
+  for (let i = 0; i < 80; i++) {
+    const d = R(12, 100), x = R(-world.half * 0.72, world.half * 0.72), z = RANGE_LINE - d;
+    if (!isClear(x, z, 1.2)) continue;
+    if (bots.some(b => !b.dead && Math.hypot(b.pos.x - x, b.pos.z - z) < 6)) continue;
+    return [x, z];
+  }
+  return [R(-20, 20), RANGE_LINE - 30];
 }

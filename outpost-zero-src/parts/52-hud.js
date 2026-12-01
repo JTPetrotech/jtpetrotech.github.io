@@ -15,7 +15,8 @@ function dmgArc(from) {
   $('dmg').appendChild(d); setTimeout(() => d.remove(), 1100);
 }
 const tagHtml = (name, team) => `<span style="color:${teamCss(team)}">${escHtml(name)}</span>`;
-const MODE_NAMES = { br: 'Battle royale', tdm: 'Team deathmatch', ffa: 'Free-for-all' };
+const MODE_NAMES = { br: 'Battle royale', tdm: 'Team deathmatch', ffa: 'Free-for-all', range: 'Practice range' };
+const RANGE_MOVES = { stand: 'Standing targets', walk: 'Walking targets', strafe: 'Strafing targets', pro: 'Pro targets' };
 const SQUAD_NAMES = ['', 'Solos', 'Duos', 'Trios', 'Squads'];
 function modeLabel(r) { return r.kind === 'br' ? `Battle royale · ${SQUAD_NAMES[r.squad]}` : MODE_NAMES[r.kind]; }
 

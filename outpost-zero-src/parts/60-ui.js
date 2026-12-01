@@ -15,14 +15,16 @@ function refreshBest() { $('loSummary').textContent = loadout.map(sl => GUNS[sl.
 refreshBest();
 
 /* ---------- chips: mode, squad size, bots, map ---------- */
-const OFF_LIMITS = { tdm: 30, ffa: 20, br: 0 };
-const offRules = { kind: store.get('offKind', 'br'), squad: store.get('offSquad', 1) };
+const OFF_LIMITS = { tdm: 30, ffa: 20, br: 0, range: 0 };
+const offRules = { kind: store.get('offKind', 'br'), squad: store.get('offSquad', 1), move: store.get('rangeMove', 'strafe') };
+if (!RANGE_MOVES[offRules.move]) offRules.move = 'strafe';
 if (!MODE_NAMES[offRules.kind]) offRules.kind = 'br';
 offRules.squad = clamp(offRules.squad | 0 || 1, 1, 4);
 function chipRow(items, sel, attr, disabled) {
   return items.map(([v, label, sub]) => `<button data-${attr}="${v}" class="${String(v) === String(sel) ? 'on' : ''}"${disabled ? ' disabled' : ''}><b>${label}</b>${sub || ''}</button>`).join('');
 }
-const MODE_ITEMS = [['br', 'Battle royale', 'Drop in, loot crates, last squad standing'], ['tdm', 'Team deathmatch', 'Two teams, respawns, first to the kill limit'], ['ffa', 'Free-for-all', 'Everyone for themselves']];
+const MODE_ITEMS = [['br', 'Battle royale', 'Drop in, loot crates, last squad standing'], ['tdm', 'Team deathmatch', 'Two teams, respawns, first to the kill limit'], ['ffa', 'Free-for-all', 'Everyone for themselves'], ['range', 'Practice range', 'Moving targets that never shoot back']];
+const RANGE_ITEMS = [['stand', 'Standing', 'Still, for first shots'], ['walk', 'Walking', 'Slow movers'], ['strafe', 'Strafing', 'Side to side, like a real fight'], ['pro', 'Pro', 'Fast strafes, jumps and crouches']];
 const SQUAD_ITEMS = [[1, 'Solos', 'Just you'], [2, 'Duos', 'Squads of 2'], [3, 'Trios', 'Squads of 3'], [4, 'Squads', 'Squads of 4']];
 const CROWD_ITEMS = [[1, 'Normal', 'The usual number'], [2, 'Lots', 'About twice as many'], [3, 'Swarm', 'Three times, up to 120']];
 const DIFF_ITEMS = Object.entries(DIFF).map(([k, d]) => [k, d.name, k === 'easy' ? 'Slow to react' : k === 'normal' ? 'A fair fight' : 'Sharp and fast']);
@@ -31,12 +33,16 @@ function renderMenu() {
   $('modeChips').innerHTML = chipRow(MODE_ITEMS, offRules.kind, 'mode');
   $('squadChips').innerHTML = chipRow(SQUAD_ITEMS, offRules.squad, 'squad');
   $('squadRow').hidden = offRules.kind !== 'br';
+  const range = offRules.kind === 'range';
+  $('rangeRow').hidden = !range; $('diffRow').hidden = range; $('crowdRow').hidden = range; $('mapRow').hidden = range;
+  $('rangeChips').innerHTML = chipRow(RANGE_ITEMS, offRules.move, 'move');
   $('diffChips').innerHTML = chipRow(DIFF_ITEMS, G.diff, 'diff');
   $('crowdChips').innerHTML = chipRow(CROWD_ITEMS, G.crowd, 'crowd');
   $('mapChips').innerHTML = mapChipsHtml(G.map, false);
-  $('play').textContent = offRules.kind === 'br' ? `Play ${SQUAD_NAMES[offRules.squad].toLowerCase()} vs bots` : `Play ${MODE_NAMES[offRules.kind].toLowerCase()} vs bots`;
+  $('play').textContent = range ? 'Start practice' : offRules.kind === 'br' ? `Play ${SQUAD_NAMES[offRules.squad].toLowerCase()} vs bots` : `Play ${MODE_NAMES[offRules.kind].toLowerCase()} vs bots`;
 }
 $('modeChips').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (!b) return; offRules.kind = b.dataset.mode; store.set('offKind', offRules.kind); renderMenu(); });
+$('rangeChips').addEventListener('click', e => { const b = e.target.closest('button[data-move]'); if (!b) return; offRules.move = b.dataset.move; store.set('rangeMove', offRules.move); renderMenu(); });
 $('squadChips').addEventListener('click', e => { const b = e.target.closest('button[data-squad]'); if (!b) return; offRules.squad = +b.dataset.squad; store.set('offSquad', offRules.squad); renderMenu(); });
 $('crowdChips').addEventListener('click', e => { const b = e.target.closest('button[data-crowd]'); if (!b) return; G.crowd = +b.dataset.crowd; store.set('crowd', G.crowd); renderMenu(); });
 $('diffChips').addEventListener('click', e => { const b = e.target.closest('button[data-diff]'); if (!b) return; G.diff = b.dataset.diff; store.set('diff', G.diff); renderMenu(); });
@@ -176,7 +182,7 @@ function netReset() {
   MP.me = null; MP.players = new Map(); MP.state = 'idle'; MP.lobby = null; FPS.ping = null;
 }
 function startOfflineGame() {
-  G.rules = { kind: offRules.kind, squad: offRules.kind === 'br' ? offRules.squad : 1, limit: OFF_LIMITS[offRules.kind] };
+  G.rules = { kind: offRules.kind, squad: offRules.kind === 'br' ? offRules.squad : 1, limit: OFF_LIMITS[offRules.kind], move: offRules.move };
   uiEnterGame(false); startOffline();
 }
 $('quitBtn').addEventListener('click', () => { if (G.mode === 'net') netReset(); toMenu(); });
@@ -391,7 +397,7 @@ loadMap(G.map);
   if (j && /^[A-Za-z]{4}$/.test(j)) { showOnly('joinov'); $('joinCode').value = j.toUpperCase(); uiJoinStatus('Check your name on the main menu, then press Join.'); }
 }
 // Test hook for driving the game from a script; only exists with ?ozdebug in the address.
-if (/[?&]ozdebug\b/.test(location.search)) window.__oz = { world, P, G, MP, HS, bots: () => bots, crates: () => crates, groundGuns: () => groundGuns, guns: () => guns, fire: () => fire(), mpSend, interact, loadMap, FPS };
+if (/[?&]ozdebug\b/.test(location.search)) window.__oz = { world, P, G, MP, HS, bots: () => bots, crates: () => crates, groundGuns: () => groundGuns, guns: () => guns, fire: () => fire(), mpSend, interact, loadMap, FPS, step: dt => { update(dt); scene.updateMatrixWorld(); camera.updateMatrixWorld(); } };
 requestAnimationFrame(frame);
 addEventListener('keydown', e => { if (bindCapture || e.code !== 'Escape' || $('controls').hidden) return; if (padCapture) { padCapture = null; renderPadBinds(); } else closeControls(); });
 

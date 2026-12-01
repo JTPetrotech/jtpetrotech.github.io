@@ -381,7 +381,7 @@ class Bot {
     this.team = team; this.ally = !!opt.ally; this.kind = 'bot';
     this.name = opt.name || ('UNIT-' + String(botSerial++).padStart(2, '0'));
     this.gun = BOT_GUNS[opt.gun] ? opt.gun : BOT_GUN_IDS[(Math.random() * BOT_GUN_IDS.length) | 0];
-    this.k = 0; this.d = 0;
+    this.k = 0; this.d = 0; this.dummy = !!opt.dummy;
     this.pos = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.lastKnown = new THREE.Vector3();
     this.spawn(x, z, opt.drop);
   }
@@ -448,6 +448,7 @@ class Bot {
     this.rb.group.visible = cd < scene.fog.far * 0.95;
     if (this.far && !this.dropping) { this.lodAcc = (this.lodAcc || 0) + dt; if (this.lodAcc < 0.075) return; dt = this.lodAcc; this.lodAcc = 0; }
     const diff = DIFF[G.diff] || DIFF.normal, gun = BOT_GUNS[this.gun];
+    if (this.dummy) { this.dummyUpdate(dt); return; }
     // parachute in
     if (this.dropping) {
       const mx = this.goal.x - this.pos.x, mz = this.goal.z - this.pos.z, ml = Math.hypot(mx, mz) || 1;
@@ -549,8 +550,43 @@ class Bot {
     if (heard < 220) tracer(m, target, true);
     if (heard < 180 || t.isPlayer) sndShot(gun.snd, heard);
   }
+
+  // Practice-range target: moves the way a player would - walks, strafes left
+  // and right, crouches, jumps - always facing you, and never shoots.
+  dummyUpdate(dt) {
+    const mode = (G.rules && G.rules.move) || 'strafe', H = world.half - 7;
+    this.yaw = Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z);
+    this.mT = (this.mT || 0) - dt;
+    if (this.mT <= 0) {
+      if (mode === 'stand') { this.mDir = 0; this.mFwd = 0; this.mT = R(2, 4); this.crT = Math.random() < .2 ? R(.8, 1.6) : 0; }
+      else if (mode === 'walk') { this.mDir = Math.random() < .5 ? -1 : 1; this.mFwd = R(-.4, .4); this.mT = R(1.8, 4.5); this.crT = 0; }
+      else if (mode === 'strafe') { this.mDir = -(this.mDir || 1); this.mFwd = 0; this.mT = R(.35, .95); this.crT = Math.random() < .18 ? R(.4, .8) : 0; }
+      else { this.mDir = Math.random() < .72 ? -(this.mDir || 1) : (this.mDir || 1); this.mFwd = Math.random() < .15 ? (Math.random() < .5 ? 1 : -1) : 0; this.mT = R(.2, .7);
+        if (Math.random() < .22 && !this.jv) this.jv = 6.2; this.crT = Math.random() < .25 ? R(.25, .6) : 0; }
+    }
+    const speed = { stand: 0, walk: 2.6, strafe: 5.0, pro: 6.3 }[mode] || 0;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = fz, rz = -fx;
+    const ox = this.pos.x, oz = this.pos.z, crouch = (this.crT || 0) > 0;
+    if (crouch) this.crT -= dt;
+    const sp = speed * (crouch ? .45 : 1), md = this.mDir || 0, mf = (this.mFwd || 0) * .6;
+    this.pos.x += (rx * md + fx * mf) * sp * dt; this.pos.z += (rz * md + fz * mf) * sp * dt;
+    if (Math.abs(this.pos.x) > H) { this.pos.x = Math.sign(this.pos.x) * H; this.mDir = -md; }
+    const zMax = RANGE_LINE - 8, zMin = -world.half + 9;
+    if (this.pos.z > zMax || this.pos.z < zMin) { this.pos.z = clamp(this.pos.z, zMin, zMax); this.mFwd = -(this.mFwd || 0); }
+    resolve(this.pos, .5, this.feet, 2.1);
+    if (Math.hypot(this.pos.x - ox, this.pos.z - oz) < sp * dt * .3 && sp > 0) this.mT = 0; // walked into cover: change direction
+    const g = groundAt(this.pos.x, this.pos.z, this.feet + 1);
+    this.jv = (this.jv || 0) - 18 * dt; this.feet += this.jv * dt;
+    if (this.feet <= g) { this.feet = g; this.jv = 0; }
+    const bob = animateRobot(this.rb, Math.hypot(this.pos.x - ox, this.pos.z - oz), dt);
+    if (crouch) { this.rb.legs[0].rotation.x = this.rb.legs[1].rotation.x = -1.1; this.rb.knees[0].rotation.x = this.rb.knees[1].rotation.x = 1.9; }
+    this.rb.group.position.set(this.pos.x, this.feet + (crouch ? -.4 : bob), this.pos.z);
+    this.rb.group.rotation.y = this.yaw;
+    if (this.flash > 0) { this.flash -= dt; const e = Math.max(0, this.flash / .12); this.rb.mb.emissive.setRGB(e, e, e); }
+  }
   damage(n, head, src) {
     if (this.dead) return false;
+    if (this.firstHitT == null && src && src.isPlayer) this.firstHitT = G.time; // for the range's time-to-kill
     if (this.armor > 0 && src !== 'zone') { const ab = Math.min(this.armor, n * 0.6); this.armor -= ab; n -= ab; }
     this.hp -= n;
     if (src && src !== 'zone') {

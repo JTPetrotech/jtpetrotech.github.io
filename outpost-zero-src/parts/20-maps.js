@@ -628,6 +628,34 @@ function buildPolar(B) {
   for (let i = 0, n = 0; i < 500 && n < 60; i++) { const x = B.R(-100, 0), z = B.R(-100, 100); if (Math.hypot(x, z) < 36) continue; if (B.mirror(x, z, 1.6, (px, pz) => B.tree(px, pz, 'snow'))) n++; }
   B.mountains(world.half + 50, world.half + 90, [0xdfe6ec, 0xc5ced5, 0xa9b3bb], 40, 80);
 }
+/* ---------- Practice range: a shooting line, distance markers, cover in the field ---------- */
+const RANGE_LINE = 52, RANGE_MARKS = [10, 25, 50, 75, 100];
+function rangeSign(text, x, z) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#f2efe6'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#c0392b'; g.fillRect(0, 0, 256, 16); g.fillRect(0, 112, 256, 16);
+  g.fillStyle = '#1d2024'; g.font = '700 64px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 66);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
+  m.position.set(x, heightAt(x, z) + 3.2, z); scene.add(m); world.objs.push(m);
+}
+function buildRange(B) {
+  const H = world.half;
+  B.fence(3.2, 0x8a8478);
+  B.box(0, -H + 3, H * 2, 2, 9, 0x7d6e58); // the backstop
+  for (const d of RANGE_MARKS) {
+    const z = RANGE_LINE - d;
+    for (const x of [-34, 34]) { B.box(x, z, 0.25, 0.25, 2.4, 0x5a4a3a); rangeSign(d + ' m', x, z); }
+  }
+  // the shooting line: a bench and sandbags
+  B.box(7, RANGE_LINE + 1.5, 3.2, 1.1, 1.0, 0x6b4e34);
+  for (let i = 0; i < 6; i++) B.box(-9 + i * 1.3, RANGE_LINE - 2.2, 1.2, 0.8, 0.7, 0x8a7d5c);
+  // cover in the field, for targets to strafe around
+  for (const [x, z, l, al] of [[-14, 30, 4, true], [12, 18, 5, true], [-6, 6, 3, false], [20, -6, 4, true], [-22, -14, 5, true], [4, -30, 4, true], [-10, -40, 3, false], [26, 34, 3, false]])
+    B.wall(x, z, l, al, 1.2, [0x9b9585, 0x8b8f80]);
+  for (const [x, z] of [[-28, 22], [16, 2], [-18, -26], [30, -36], [-4, 20]]) B.crate(x, z, Math.abs(x) > 20);
+  B.container(-34, -2, true, 6, 1, 0x2f6fa8); B.car(28, 14, true, 0x6f7a3e);
+  for (let i = 0, n = 0; i < 300 && n < 40; i++) { const x = B.R(-H + 4, H - 4), z = B.R(-H + 6, H - 4); if (Math.abs(x) < H - 10 && z < RANGE_LINE + 6) continue; if (isClear(x, z, 1.6)) { B.tree(x, z, 'leaf'); n++; } }
+  B.mountains(world.half + 90, world.half + 140, [0x7f8c6d, 0x8a8f86], 25, 50);
+}
 const streetDist = v => Math.abs(v - Math.round(v / 30) * 30);
 const MAPS = {
   valley: { name: 'Valley', blurb: 'Huge open valley, town in the middle', half: 200, axis: 'x', sky: 0xb4ccd8, fog: [80, 340], hemi: [0xdcefff, 0x5d6b3c, 0.78], sun: [0xfff0d4, 0.9],
@@ -701,8 +729,13 @@ const MAPS = {
     h: polarH,
     ground: (c, h, n, x, z) => Math.hypot(x, z) < 27 ? c.setHSL(0.55, 0.35, 0.78 + n * 0.04) : c.setHSL(0.58, 0.16, Math.min(0.93, 0.82 + n * 0.06 + h * 0.01)),
     build: buildPolar, snow: true },
+  range: { name: 'Practice range', blurb: 'Targets at 10 to 100 m', half: 70, axis: 'z', hidden: true, sky: 0xbfd2de, fog: [90, 320], hemi: [0xe4f0f8, 0x5f6b4a, 0.85], sun: [0xfff2d8, 0.95],
+    h: () => 0, seg: 3.5,
+    ground: (c, h, n, x, z) => RANGE_MARKS.some(d => Math.abs(z - (RANGE_LINE - d)) < 0.55) ? c.setHex(0xf4f1e8) : Math.abs(z - RANGE_LINE) < 0.4 ? c.setHex(0xc0392b) : c.setHSL(0.24 + n * 0.04, 0.32, 0.4 + n * 0.05),
+    build: buildRange, grass: 1500, noGrass: (x, z) => RANGE_MARKS.some(d => Math.abs(z - (RANGE_LINE - d)) < 0.6) },
 };
-const MAP_IDS = Object.keys(MAPS);
+// the practice range is only for Practice mode, so it stays out of the map list
+const MAP_IDS = Object.keys(MAPS).filter(k => !MAPS[k].hidden);
 
 function clearWorld() {
   for (const o of world.objs) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }

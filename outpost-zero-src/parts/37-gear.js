@@ -112,8 +112,9 @@ function updateNades(dt) {
     if (s.t > 11.5) { s.puffs.forEach(pf => { scene.remove(pf); pf.material.dispose(); }); smokes.splice(i, 1); }
   }
   if (P.stunT > 0) P.stunT = Math.max(0, P.stunT - dt);
+  updateDmgNums(dt);
 }
-function clearNades() { nades.forEach(n => scene.remove(n.m)); nades.length = 0; smokes.forEach(s => s.puffs.forEach(pf => { scene.remove(pf); pf.material.dispose(); })); smokes.length = 0; P.stunT = 0; }
+function clearNades() { dmgNums.forEach(n => { scene.remove(n.sp); n.sp.material.map.dispose(); n.sp.material.dispose(); }); dmgNums.length = 0; nades.forEach(n => scene.remove(n.m)); nades.length = 0; smokes.forEach(s => s.puffs.forEach(pf => { scene.remove(pf); pf.material.dispose(); })); smokes.length = 0; P.stunT = 0; }
 // smoke stops sight lines: bots, and the aim assist, cannot see through it
 function smokeBlocks(a, b) {
   for (const s of smokes) {
@@ -181,4 +182,23 @@ function detonate(kind, p, mine) {
   // your own grenade can hurt you too, as in Warzone
   const dp = Math.hypot(P.pos.x - p.x, P.pos.z - p.z, (P.feet + 1) - p.y);
   if (P.alive && dp < def.r && hasLOS(_eye, _tgt.set(P.pos.x, P.feet + 1.2, P.pos.z))) hurt(def.dmg * 0.7 * (1 - dp / def.r), p.clone(), 'nade');
+}
+
+/* ---------- damage numbers, on the practice range ---------- */
+const dmgNums = [];
+function dmgNumber(p, n, head, killed) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+  x.font = '700 42px Barlow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 7; x.strokeStyle = 'rgba(0,0,0,.75)';
+  const t = String(Math.round(n)); x.strokeText(t, 64, 34); x.fillStyle = killed ? '#ff5c4d' : head ? '#ffd447' : '#ffffff'; x.fillText(t, 64, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false }));
+  const d = camera.position.distanceTo(p); sp.scale.set(.45 + d * .028, .22 + d * .014, 1);
+  sp.position.copy(p); sp.position.x += R(-.15, .15); sp.position.y += .15; sp.renderOrder = 6; scene.add(sp);
+  dmgNums.push({ sp, t: 0, d });
+}
+function updateDmgNums(dt) {
+  for (let i = dmgNums.length - 1; i >= 0; i--) {
+    const n = dmgNums[i]; n.t += dt;
+    n.sp.position.y += dt * (0.6 + n.d * 0.012); n.sp.material.opacity = Math.max(0, 1 - n.t / 0.9);
+    if (n.t > 0.9) { scene.remove(n.sp); n.sp.material.map.dispose(); n.sp.material.dispose(); dmgNums.splice(i, 1); }
+  }
 }

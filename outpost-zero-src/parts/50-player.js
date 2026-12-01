@@ -54,7 +54,7 @@ function zoneDraw() {
 /* ---------- getting hurt (vs bots; online the host decides) ---------- */
 let vignT = 0;
 function hurt(n, from, src) {
-  if (!P.alive || G.mode !== 'bots') return;
+  if (!P.alive || G.mode !== 'bots' || (G.rules && G.rules.kind === 'range')) return;
   P.lastHurt = G.time;
   if (P.armor > 0 && src !== 'zone') { const was = P.armor, ab = Math.min(P.armor, n); P.armor -= ab; n -= ab; if (Math.ceil(P.armor / 50) < Math.ceil(was / 50)) plateBreak(); }
   P.hp -= n; padRumble(.6, .3, 120);
@@ -133,7 +133,7 @@ function fire() {
       if (ud.remote) { const av = MP.avatars.get(ud.remote); if (!av || !av.alive || av.team === MP.team) { puff(h.point.clone(), 0xd9d3c4, .2); continue; } }
       else if (ud.bot.team === PL.team || ud.bot.dead) { puff(h.point.clone(), 0xd9d3c4, .2); continue; }
       const head = ud.part === 'head';
-      const acc = hitsBy.get(target) || { dmg: 0, head: false };
+      const acc = hitsBy.get(target) || { dmg: 0, head: false, point: h.point.clone() };
       acc.dmg += s.dmg * (head ? s.head : 1) * falloff(s, h.distance); acc.head = acc.head || head;
       hitsBy.set(target, acc);
       sparks(h.point, 3); puff(h.point.clone(), 0xffc766, .2);
@@ -149,7 +149,7 @@ function fire() {
     let killed = false, head = false;
     for (const [t, a] of hitsBy) {
       head = head || a.head;
-      if (t instanceof Bot) killed = t.damage(a.dmg, a.head, PL) || killed;
+      if (t instanceof Bot) { const k = t.damage(a.dmg, a.head, PL); killed = k || killed; if (G.rules && G.rules.kind === 'range') dmgNumber(a.point, a.dmg, a.head, k); }
       else mpSend({ t: 'hit', v: t, d: Math.round(a.dmg), h: a.head ? 1 : 0 });
     }
     hitMarker(killed);
