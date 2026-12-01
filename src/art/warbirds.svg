@@ -1,0 +1,60 @@
+<svg class="scene" viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <!-- An olive fighter climbing out of a late-afternoon sky with tracers
+       reaching for a grey one that is already trailing smoke. Rolling hills
+       below, drawn the way the game draws them. Ids prefixed wb-. -->
+  <defs>
+    <linearGradient id="wb-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f5a80"/>
+      <stop offset=".6" stop-color="#86aecb"/>
+      <stop offset="1" stop-color="#efcf9f"/>
+    </linearGradient>
+    <radialGradient id="wb-sun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff4d6" stop-opacity=".95"/>
+      <stop offset=".3" stop-color="#ffe6aa" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ffdca0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="170" fill="url(#wb-sky)"/>
+  <circle cx="318" cy="46" r="60" fill="url(#wb-sun)"/>
+  <g fill="#f8f6f0" opacity=".85">
+    <circle cx="70" cy="44" r="15"/><circle cx="88" cy="38" r="19"/><circle cx="108" cy="46" r="13"/>
+    <circle cx="250" cy="120" r="12"/><circle cx="266" cy="114" r="16"/><circle cx="283" cy="121" r="11"/>
+  </g>
+  <path d="M0 140 Q50 118 100 134 T200 128 T300 136 T400 126 V170 H0Z" fill="#4c6a55"/>
+  <path d="M0 152 Q60 138 120 150 T240 146 T400 150 V170 H0Z" fill="#5a7a3a"/>
+  <!-- smoke trail behind the grey plane -->
+  <g fill="#3b3b3b">
+    <circle cx="300" cy="78" r="4" opacity=".55"/><circle cx="314" cy="80" r="6" opacity=".45"/>
+    <circle cx="330" cy="83" r="8" opacity=".35"/><circle cx="350" cy="86" r="10" opacity=".25"/>
+    <circle cx="374" cy="90" r="12" opacity=".16"/>
+  </g>
+  <!-- grey fighter, facing left -->
+  <g transform="translate(278 74) scale(-1.15 1.15) rotate(-6)">
+    <ellipse cx="1" cy="-1" rx="12" ry="2.6" fill="#555a5e"/>
+    <path d="M-14-3 L-21-13 L-24-13 L-23-2Z" fill="#6b7176"/>
+    <path d="M22 0 Q19-6 7-6 L-16-3 L-23-2 L-23 2 L-16 3 L7 5 Q19 5 22 0Z" fill="#6b7176"/>
+    <path d="M-3.5 0 A6.5 3.6 0 0 1 9.5 0Z" transform="translate(0 -6)" fill="#a8d4ee"/>
+    <ellipse cx="2" cy="2.5" rx="13" ry="3" fill="#555a5e"/>
+    <rect x="-10" y="-3" width="6" height="6" transform="rotate(45 -7 0)" fill="#1b1b1b"/>
+    <ellipse cx="23.5" cy="0" rx="1.6" ry="12" fill="#1e1e1e" opacity=".3"/>
+  </g>
+  <!-- tracers -->
+  <g stroke="#ffe58a" stroke-width="2" stroke-linecap="round">
+    <line x1="190" y1="96" x2="206" y2="92"/><line x1="222" y1="88" x2="238" y2="84"/>
+    <line x1="192" y1="102" x2="208" y2="98"/><line x1="224" y1="94" x2="240" y2="90"/>
+  </g>
+  <!-- the player's olive fighter, climbing right -->
+  <g transform="translate(150 110) scale(2.1) rotate(-14)">
+    <ellipse cx="1" cy="-1" rx="12" ry="2.6" fill="#48552e"/>
+    <ellipse cx="-19" cy="0" rx="6.5" ry="1.7" fill="#48552e"/>
+    <path d="M-14-3 L-21-13 L-24-13 L-23-2Z" fill="#5d6c3b"/>
+    <path d="M22 0 Q19-6 7-6 L-16-3 L-23-2 L-23 2 L-16 3 L7 5 Q19 5 22 0Z" fill="#5d6c3b"/>
+    <path d="M20 1.5 L-20 1.2 L-16 3 L7 5 Q17 5 20 1.5Z" fill="#000" opacity=".18"/>
+    <rect x="15" y="-5" width="3" height="9.5" fill="#e0a63a"/>
+    <path d="M-3.5 -6 A6.5 3.6 0 0 1 9.5 -6Z" fill="#a8d4ee"/>
+    <ellipse cx="2" cy="2.5" rx="13" ry="3" fill="#48552e"/>
+    <circle cx="-7" cy="0" r="3.2" fill="#e0a63a"/><circle cx="-7" cy="0" r="1.5" fill="#5d6c3b"/>
+    <circle cx="22.5" cy="0" r="2.4" fill="#2a2a2a"/>
+    <ellipse cx="23.5" cy="0" rx="1.6" ry="12" fill="#1e1e1e" opacity=".28"/>
+  </g>
+</svg>

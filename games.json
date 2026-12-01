@@ -75,6 +75,20 @@
       "accent": "#ffb547",
       "tile": "#12171b",
       "art": "outpost-zero"
+    },
+    {
+      "name": "Warbirds",
+      "kind": "Dogfighting",
+      "url": "https://jtpetrotech.github.io/warbirds/",
+      "desc": "Propeller planes that fly like planes: keep your airspeed up or stall. Fight waves of fighters, bombers with tail gunners and flak on the ground, with an enemy ace every fifth wave. Bank your pay for faster planes and upgrades, and fly as wingmen with a friend on the same screen.",
+      "pills": [
+        "1–2 players",
+        "Offline",
+        "Gamepad or touch"
+      ],
+      "accent": "#e0a63a",
+      "tile": "#16202b",
+      "art": "warbirds"
     }
   ]
 }

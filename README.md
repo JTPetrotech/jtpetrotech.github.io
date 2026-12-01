@@ -13,6 +13,11 @@ Live: **https://jtpetrotech.github.io/**
   four-letter match code (peer to peer, like Side Pot). Eight guns with mods,
   five maps. Source is `outpost-zero-src/`; run `node build.js` there to
   rebuild `outpost-zero/index.html`.
+- **[Warbirds](https://jtpetrotech.github.io/warbirds/)** — side-on propeller
+  dogfighting. Waves of fighters, bombers and flak, an ace every fifth wave, a
+  hangar of planes and upgrades, two players on one screen. Source is
+  `warbirds-src/warbirds.html`; run `node warbirds-src/build.js` to rebuild
+  `warbirds/index.html` (it inlines `src/padnav.js`).
 
 ## Accounts
 
@@ -37,6 +42,7 @@ the account's copy back when somebody signs in.
 | Side Pot | `poker` | `pn.profile.v1` (vault), `pn.friends.v1`, `pn.look.v1` |
 | Big Turbos | `big-turbos` | `bigturbos_v1` |
 | Outpost Zero | `outpost-zero` | every `oz_` key |
+| Warbirds | `warbirds` | `warbirds_v1` |
 
 - **First sign-in** keeps what you played as a guest: it becomes the account's.
 - **Signing out** puts the guest's own progress back, so the next person on the
