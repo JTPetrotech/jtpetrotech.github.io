@@ -166,6 +166,8 @@ h3{font-family:var(--display);font-weight:400;font-size:24px;letter-spacing:.05e
 .dvsx{font-family:var(--display);font-size:40px;color:var(--red)}
 .dchoices{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .dgone{opacity:.35;filter:grayscale(.8)}
+.dwait{min-width:170px;min-height:120px;display:grid;place-items:center;border:2px dashed var(--line);border-radius:14px;color:var(--muted);font-weight:700;padding:12px}
+.pl .tm{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-top:2px}
 .btn.online{background:linear-gradient(180deg,#3a8df0,#1f5fb4);border-color:#7cb6ff;box-shadow:0 6px 24px rgba(47,127,224,.3)}
 .opanel{max-width:none;margin-bottom:14px}
 .lab{display:block;font-weight:800;color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:12px 0 8px}
@@ -225,12 +227,12 @@ try { import('/account/sync.js').then(function(m){ m.syncGame('ultimate-tag', ['
 
 <!-- TEAM DUEL -->
 <section class="screen" id="duel"><div class="wrap">
-  <div class="top"><button class="btn back" data-go="home">&larr; Back</button><h2>Team Duel</h2><div class="coins"><i class="coin"></i><span class="coinN">0</span></div></div>
+  <div class="top"><button class="btn back" id="duelBack">&larr; Back</button><h2>Team Duel</h2><div class="coins"><i class="coin"></i><span class="coinN">0</span></div></div>
   <p class="sub">Three of yours against three of theirs, one on one. Every duel is twenty seconds: the runner scores a point for not getting tagged. Sides swap each duel, and each of your players runs once and chases once.</p>
   <h3>Your team <span id="teamN" style="color:var(--text)">0/3</span></h3>
   <div class="grid" id="duelGrid" style="margin-bottom:22px"></div>
-  <h3>Their team</h3><div class="choose" id="dDiffs"></div>
-  <h3>Arena</h3><div class="choose" id="dMaps"></div>
+  <div id="duelOff"><h3>Their team</h3><div class="choose" id="dDiffs"></div>
+  <h3>Arena</h3><div class="choose" id="dMaps"></div></div>
   <p class="sub" id="duelNote" style="text-align:center"></p>
   <div class="row" style="justify-content:center"><button class="btn hot" id="duelStart" style="font-size:32px;padding:16px 40px">Start Duel</button></div>
 </div></section>
@@ -265,7 +267,7 @@ try { import('/account/sync.js').then(function(m){ m.syncGame('ultimate-tag', ['
   <b>Touch:</b> drag anywhere on the left to move, buttons on the right.</p>
   <p><b>Stats.</b> Speed is top speed. Agility is how fast you get there and turn. Stamina is how long you can sprint. Ability makes your special recharge faster.</p>
   <p><b>Abilities.</b> Dash &mdash; a burst forward. Blink &mdash; teleport a short hop. Ghost &mdash; can't be tagged and bots lose track of you. Freeze &mdash; slows everyone near you. Shove &mdash; knocks everyone near you away. Rocket &mdash; two seconds of extra top speed. Swap &mdash; trade places with the nearest player.</p>
-  <p><b>Team Duel.</b> Pick three of your players. You play six one-on-one duels against the other team, taking turns to run and to chase. A runner who stays clear for twenty seconds scores a point. Before each duel the other team names who they are sending in, then you choose who meets them. Most points wins; level on points goes to whoever survived longer in total.</p>
+  <p><b>Team Duel.</b> Pick three of your players. You play six one-on-one duels against the other team, taking turns to run and to chase. A runner who stays clear for twenty seconds scores a point. Before each duel the other team names who they are sending in, then you choose who meets them. Most points wins; level on points goes to whoever survived longer in total. To play a friend's team, host an online match, switch it to Team Duel and give them the code. Online, the running team names its runner first.</p>
   <p><b>Online.</b> One person picks <b>Host a Match</b> and reads out the four-letter code; friends pick <b>Join a friend</b> and type it. Up to eight people, each playing their own upgraded player, with bots to fill the field. The host's browser runs the match, so the host should keep the game open in front of them. Everyone earns coins for how they did.</p>
   <p><b>Coins.</b> Win to earn the most; you still earn for every round you survive, every tag and every coin you pick up. Harder difficulties pay more. Spend coins upgrading your players or opening packs for better ones.</p>
 </div></section>
@@ -826,7 +828,7 @@ function show(name){
   if(name === 'shop') drawShop();
   if(name === 'duel') drawDuel();
   if(name === 'online'){
-    if(ON){ if(ON.host){ ON.players[0] = myEntry('h'); lobbyChanged(); } else Net.sendHost({ t:'card', pid:S.active, lv:S.owned[S.active] }); }
+    if(ON){ if(ON.host){ ON.players[0] = myEntry('h'); lobbyChanged(); } else Net.sendHost({ t:'card', pid:S.active, lv:S.owned[S.active], team:myTeam() }); }
     drawOnline();
   }
   refreshCoins();
@@ -1528,7 +1530,7 @@ $('resumeBtn').onclick = togglePause;
 $('quitBtn').onclick = function(){
   $('paused').classList.remove('on'); $('touch').classList.remove('on');
   var wasNet = G.net;
-  G.phase = 'menu'; G.menuOpen = false;
+  G.phase = 'menu'; G.menuOpen = false; D = null;
   if(wasNet){ leaveOnline(); }
   show('home');
 };
@@ -1537,23 +1539,30 @@ function burst(x, y, col, n){ for(var i = 0; i < n; i++) G.parts.push({ x:x, y:y
 function ring(x, y, col, r){ G.parts.push({ x:x, y:y, vx:0, vy:0, t:.45, col:col, ring:r }); }
 
 /* =========================================================== duel ===== */
-/* Team Duel: three of yours against three of theirs, one on one. Each duel is
-   a runner against a chaser for twenty seconds, and the runner scores a point
-   by not getting caught. Sides swap every duel and everybody runs once and
-   chases once. Before each duel the other team names who they are sending in,
-   then you choose who meets them. */
+/* Team Duel: three against three, one on one. Each duel is a runner against a
+   chaser for twenty seconds, and the runner scores a point by not getting
+   caught. Sides swap every duel and everybody runs once and chases once.
+   Side 0 is you offline and the host online; side 1 is the computer or the
+   friend. Against the computer, it names its player first and you answer.
+   Online, the running team names its runner first and the chasing team
+   chooses who goes after them. The host's tab keeps the score. */
 var DUEL_N = 6, DUEL_T = 20, D = null;
 /* the chaser's edge in a duel, and the runner's head start, set by playtesting */
 var TUNE = { duelIt: 1, duelHead: 1.5 };
 
+function byOvr(a, b){ return ovr(eff(BYID[b], S.owned[b])) - ovr(eff(BYID[a], S.owned[a])); }
+function ensureTeam(){
+  var before = (S.duelTeam || []).join();
+  S.duelTeam = (S.duelTeam || []).filter(function(id){ return S.owned[id]; }).slice(0, 3);
+  if(!S.duelTeam.length) S.duelTeam = Object.keys(S.owned).sort(byOvr).slice(0, 3);
+  if(S.duelTeam.join() !== before) save();
+  return S.duelTeam;
+}
+function myTeam(){ return ensureTeam().map(function(id){ return { pid:id, lv:S.owned[id] }; }); }
+
 function drawDuel(){
-  var owned = Object.keys(S.owned);
-  S.duelTeam = (S.duelTeam || []).filter(function(id){ return S.owned[id]; });
-  if(!S.duelTeam.length){
-    S.duelTeam = owned.slice().sort(function(a, b){ return ovr(eff(BYID[b], S.owned[b])) - ovr(eff(BYID[a], S.owned[a])); }).slice(0, 3);
-    save();
-  }
-  var ids = owned.sort(function(a, b){ return ovr(eff(BYID[b], S.owned[b])) - ovr(eff(BYID[a], S.owned[a])); });
+  ensureTeam();
+  var ids = Object.keys(S.owned).sort(byOvr);
   $('teamN').textContent = S.duelTeam.length + '/3';
   $('duelGrid').innerHTML = ids.map(function(id){
     var on = S.duelTeam.indexOf(id) >= 0;
@@ -1569,135 +1578,247 @@ function drawDuel(){
       save(); drawDuel();
     };
   });
-  $('dDiffs').innerHTML = DIFF.map(function(d, i){
-    return '<button class="opt' + (S.diff === i ? ' sel' : '') + '" data-dd="' + i + '"><b>' + d.name + '</b><span>' + ['A team of everyday players.', 'Rares and epics, and they think faster.', 'Legends and mythics. Good luck.'][i] + '</span><em>Win: ' + d.win + ' coins · rewards x' + d.mult + '</em></button>';
-  }).join('');
-  $('dMaps').innerHTML = MAPS.map(function(m, i){
-    return '<button class="opt' + (S.map === i ? ' sel' : '') + '" data-dm="' + i + '"><b>' + m.name + '</b><span>' + m.desc + '</span></button>';
-  }).join('');
-  $('dDiffs').querySelectorAll('[data-dd]').forEach(function(b){ b.onclick = function(){ S.diff = +b.dataset.dd; save(); drawDuel(); }; });
-  $('dMaps').querySelectorAll('[data-dm]').forEach(function(b){ b.onclick = function(){ S.map = +b.dataset.dm; save(); drawDuel(); }; });
-  $('duelStart').disabled = S.duelTeam.length !== 3;
+  /* online, the lobby sets the arena and there is no computer team to choose */
+  $('duelOff').style.display = ON ? 'none' : '';
+  if(!ON){
+    $('dDiffs').innerHTML = DIFF.map(function(d, i){
+      return '<button class="opt' + (S.diff === i ? ' sel' : '') + '" data-dd="' + i + '"><b>' + d.name + '</b><span>' + ['A team of everyday players.', 'Rares and epics, and they think faster.', 'Legends and mythics. Good luck.'][i] + '</span><em>Win: ' + d.win + ' coins · rewards x' + d.mult + '</em></button>';
+    }).join('');
+    $('dMaps').innerHTML = MAPS.map(function(m, i){
+      return '<button class="opt' + (S.map === i ? ' sel' : '') + '" data-dm="' + i + '"><b>' + m.name + '</b><span>' + m.desc + '</span></button>';
+    }).join('');
+    $('dDiffs').querySelectorAll('[data-dd]').forEach(function(b){ b.onclick = function(){ S.diff = +b.dataset.dd; save(); drawDuel(); }; });
+    $('dMaps').querySelectorAll('[data-dm]').forEach(function(b){ b.onclick = function(){ S.map = +b.dataset.dm; save(); drawDuel(); }; });
+  }
+  $('duelStart').textContent = ON ? 'Back to Lobby' : 'Start Duel';
+  $('duelStart').disabled = !ON && S.duelTeam.length !== 3;
   if(Object.keys(S.owned).length < 3) $('duelNote').textContent = 'You need three players for a team. Open a pack to get more.';
   else $('duelNote').textContent = S.duelTeam.length === 3 ? '' : 'Pick three players for your team.';
 }
+$('duelBack').onclick = function(){ show(ON ? 'online' : 'home'); };
+$('duelStart').onclick = function(){ if(ON) show('online'); else startDuel(); };
 
+function newDuel(teams, names, online, diff, map){
+  return { teams:teams, names:names, online:online, diff:diff, map:map, mySide:0, ids: online ? ['h', '?'] : ['me', 'cpu'],
+           n:0, score:[0, 0], time:[0, 0], tags:[0, 0], coins:[0, 0], log:[],
+           ran:[[], []], chased:[[], []], stage:'name', named:null, first:1, bot:[false, !online] };
+}
 function startDuel(){
-  var team = (S.duelTeam || []).filter(function(id){ return S.owned[id]; }).slice(0, 3);
+  var team = myTeam();
   if(team.length < 3){ toast('Pick three players for your team.'); return; }
-  var d = DIFF[S.diff], used = {};
-  team.forEach(function(id){ used[id] = 1; });
-  D = { you: team.map(function(id){ return { pid:id, lv:S.owned[id] }; }),
-        cpu: pickBots(3, d, used).map(function(b){ return { pid:b.pid, lv:b.lv }; }),
-        n:0, score:[0, 0], time:[0, 0], tags:0, coins:0, log:[],
-        ranYou:[], chasedYou:[], ranCpu:[], chasedCpu:[] };
+  var used = {}; team.forEach(function(t){ used[t.pid] = 1; });
+  var cpu = pickBots(3, DIFF[S.diff], used).map(function(b){ return { pid:b.pid, lv:b.lv }; });
+  D = newDuel([team, cpu], ['You', 'Them'], false, S.diff, S.map);
   G = { phase:'pick', map:MAPS[S.map], ents:[], parts:[], pickups:[], msgT:0, shake:0 };
   $('touch').classList.remove('on');
   show('play'); resize();
   duelPick();
 }
+/* the host starts a series against the one friend in the lobby */
+function hostDuelStart(){
+  var a = ON.players[0], b = ON.players[1];
+  D = newDuel([a.team, b.team], [a.nick, b.nick], true, ON.diff, ON.map);
+  D.ids = [a.id, b.id];
+  G = { phase:'pick', net:'host', map:MAPS[ON.map], ents:[], parts:[], pickups:[], msgT:0, shake:0 };
+  $('touch').classList.remove('on');
+  show('play'); resize();
+  duelPick();
+  lobbyChanged();
+}
 
+function runSide(){ return D.n % 2 === 0 ? 0 : 1; }
+function pickingSide(){ return D.stage === 'name' ? D.first : 1 - D.first; }
+function freeFor(side){
+  var used = side === runSide() ? D.ran[side] : D.chased[side];
+  return [0, 1, 2].filter(function(i){ return used.indexOf(i) < 0; });
+}
+function duelState(t){
+  return { t:t, n:D.n, score:D.score, time:D.time, tags:D.tags, coins:D.coins, log:D.log, ran:D.ran, chased:D.chased,
+           stage:D.stage, named:D.named, first:D.first, teams:D.teams, names:D.names, ids:D.ids, diff:D.diff, map:D.map };
+}
+
+/* host and offline: set up the next pick, or finish */
 function duelPick(){
-  if(D.n >= DUEL_N){ duelFinish(); return; }
+  if(D.n >= DUEL_N){ duelDone(); return; }
   G.phase = 'pick';
   $('touch').classList.remove('on');
-  var youRun = D.n % 2 === 0;
-  var cpuUsed = youRun ? D.chasedCpu : D.ranCpu, youUsed = youRun ? D.ranYou : D.chasedYou;
-  var cpuFree = [0, 1, 2].filter(function(i){ return cpuUsed.indexOf(i) < 0; });
-  var cpuIdx = cpuFree[Math.floor(Math.random() * cpuFree.length)];
-  var c = D.cpu[cpuIdx];
+  D.stage = 'name'; D.named = null;
+  D.first = D.online ? runSide() : 1;
+  duelTurn();
+}
+function duelTurn(){
+  var side = pickingSide();
+  if(D.bot[side]){ var f = freeFor(side); duelChoose(side, f[Math.floor(Math.random() * f.length)]); return; }
+  if(D.online) Net.sendAll(duelState('dpick'));
+  drawPick();
+}
+function duelChoose(side, i){
+  if(!D || G.phase !== 'pick' || side !== pickingSide() || freeFor(side).indexOf(i) < 0) return;
+  if(D.stage === 'name'){ D.named = i; D.stage = 'counter'; duelTurn(); return; }
+  var picks = []; picks[D.first] = D.named; picks[1 - D.first] = i;
+  $('duelModal').classList.remove('on');
+  runDuel(picks);
+}
+
+/* the pick screen, drawn from this screen's side of the table */
+function drawPick(){
+  var me = D.mySide, o = 1 - me, youRun = runSide() === me, picking = pickingSide();
+  var them = D.online ? esc(D.names[o]) : 'They', themU = D.online ? esc(D.names[o]).toUpperCase() : 'THEM';
+  var myGone = youRun ? D.ran[me] : D.chased[me];
+  var namedBy = D.stage === 'counter' ? D.first : -1;
+  var theirSlot = namedBy === o
+    ? '<div class="lab" style="margin-top:0">' + them + ' send' + (D.online ? 's' : '') + ' in</div>' + cardHTML(BYID[D.teams[o][D.named].pid], D.teams[o][D.named].lv, {})
+    : '<div class="lab" style="margin-top:0">' + them + '</div><div class="dwait">' + (picking === o ? 'Choosing…' : 'Answers your pick') + '</div>';
+  var mySlot;
+  if(picking === me){
+    mySlot = '<div class="lab" style="margin-top:0">Pick your ' + (youRun ? 'runner' : 'chaser') + '</div><div class="dchoices">' +
+      D.teams[me].map(function(y, i){
+        var gone = myGone.indexOf(i) >= 0;
+        return gone ? '<div class="dgone">' + cardHTML(BYID[y.pid], y.lv, { flag: youRun ? 'ALREADY RAN' : 'ALREADY CHASED', flagCol:'var(--muted)' }) + '</div>'
+                    : cardHTML(BYID[y.pid], y.lv, { button:true }).replace('data-id="', 'data-di="' + i + '" data-id="');
+      }).join('') + '</div>';
+  } else if(namedBy === me){
+    mySlot = '<div class="lab" style="margin-top:0">You send in</div>' + cardHTML(BYID[D.teams[me][D.named].pid], D.teams[me][D.named].lv, {});
+  } else {
+    mySlot = '<div class="lab" style="margin-top:0">Your team</div><div class="dwait">You pick after ' + them + '</div>';
+  }
+  var hint = picking === me
+    ? (namedBy === o ? 'Choose who meets them.' : 'You name yours first, then ' + them + ' choose' + (D.online ? 's' : '') + ' who meets them.')
+    : 'Waiting for ' + them + ' to pick…';
   $('duelBody').innerHTML =
-    '<div class="dscore"><span>YOU <b>' + D.score[0] + '</b></span><em>DUEL ' + (D.n + 1) + ' OF ' + DUEL_N + '</em><span><b>' + D.score[1] + '</b> THEM</span></div>' +
+    '<div class="dscore"><span>YOU <b>' + D.score[me] + '</b></span><em>DUEL ' + (D.n + 1) + ' OF ' + DUEL_N + '</em><span><b>' + D.score[o] + '</b> ' + themU + '</span></div>' +
     '<h2 class="dtitle" style="color:' + (youRun ? 'var(--green)' : 'var(--red)') + '">' + (youRun ? 'You run' : 'You chase') + '</h2>' +
-    '<p class="sub" style="margin:0 0 12px">' + (youRun ? 'Stay clear for ' + DUEL_T + ' seconds and your team scores a point.' : 'Tag them inside ' + DUEL_T + ' seconds or they score a point.') + '</p>' +
-    '<div class="dvs"><div><div class="lab" style="margin-top:0">They send in</div>' + cardHTML(BYID[c.pid], c.lv, {}) + '</div>' +
-    '<div class="dvsx">VS</div><div class="dyou"><div class="lab" style="margin-top:0">Pick your ' + (youRun ? 'runner' : 'chaser') + '</div><div class="dchoices">' +
-    D.you.map(function(y, i){
-      var gone = youUsed.indexOf(i) >= 0;
-      return gone ? '<div class="dgone">' + cardHTML(BYID[y.pid], y.lv, { flag: youRun ? 'ALREADY RAN' : 'ALREADY CHASED', flagCol:'var(--muted)' }) + '</div>'
-                  : cardHTML(BYID[y.pid], y.lv, { button:true }).replace('data-id="', 'data-di="' + i + '" data-id="');
-    }).join('') + '</div></div></div>' +
-    '<div class="row" style="justify-content:center"><button class="btn" id="duelQuit">Quit match</button></div>';
+    '<p class="sub" style="margin:0 0 4px">' + (youRun ? 'Stay clear for ' + DUEL_T + ' seconds and your team scores a point.' : 'Tag them inside ' + DUEL_T + ' seconds or they score a point.') + '</p>' +
+    '<p class="sub" style="margin:0 0 12px;color:var(--amber)">' + hint + '</p>' +
+    '<div class="dvs"><div>' + theirSlot + '</div><div class="dvsx">VS</div><div class="dyou">' + mySlot + '</div></div>' +
+    '<div class="row" style="justify-content:center"><button class="btn" id="duelQuit">' + (D.online ? 'Leave match' : 'Quit match') + '</button></div>';
   var firstFree = $('duelBody').querySelector('button.card'); if(firstFree) firstFree.setAttribute('data-pad-default', '');
   $('duelBody').querySelectorAll('button.card').forEach(function(b){
-    b.onclick = function(){ $('duelModal').classList.remove('on'); runDuel(+b.dataset.di, cpuIdx); };
+    b.onclick = function(){
+      var i = +b.dataset.di;
+      if(D.online && !ON.host){
+        Net.sendHost({ t:'dchoose', i:i });
+        $('duelBody').querySelectorAll('button.card').forEach(function(x){ x.disabled = true; });
+      } else duelChoose(D.mySide, i);
+    };
   });
-  $('duelQuit').onclick = function(){ $('duelModal').classList.remove('on'); G.phase = 'menu'; D = null; show('home'); };
+  $('duelQuit').onclick = function(){
+    $('duelModal').classList.remove('on');
+    var online = D && D.online;
+    G.phase = 'menu'; D = null;
+    if(online){ leaveOnline(); }
+    show('home');
+  };
   $('duelModal').classList.add('on');
   padFocus();
 }
 
-function runDuel(youIdx, cpuIdx){
-  var y = D.you[youIdx], c = D.cpu[cpuIdx], youRun = D.n % 2 === 0;
-  G = { map: MAPS[S.map] };
+function duelIds(){ return D.ids; }
+/* host and offline */
+function runDuel(picks){
+  var ids = duelIds();
+  G = { map: MAPS[D.map] };
   var a, b, tries = 0;
   do { var sp = spawnSpots(2); a = sp[0]; b = sp[1]; } while(Math.hypot(a[0] - b[0], a[1] - b[1]) < 560 && ++tries < 60);
-  buildMatch({ diff:S.diff, map:S.map, ents:[
-    { id:'me', pid:y.pid, lv:y.lv, nick:'You', x:Math.round(a[0]), y:Math.round(a[1]) },
-    { id:'cpu', pid:c.pid, lv:c.lv, bot:true, x:Math.round(b[0]), y:Math.round(b[1]) }
-  ] }, 'me', null);
-  G.mode = 'duel'; G.duel = { youIdx:youIdx, cpuIdx:cpuIdx, youRun:youRun };
-  var chaser = youRun ? G.byId.cpu : G.me;
+  var at = [a, b];
+  var ents = [0, 1].map(function(side){
+    var t = D.teams[side][picks[side]];
+    return { id:ids[side], pid:t.pid, lv:t.lv, nick: D.online ? D.names[side] : 'You', bot: !D.online && side === 1,
+             x:Math.round(at[side][0]), y:Math.round(at[side][1]) };
+  });
+  var spec = { diff:D.diff, map:D.map, ents:ents };
+  buildMatch(spec, ids[0], D.online ? 'host' : null);
+  /* a friend who has left is played by the computer */
+  if(D.online) [0, 1].forEach(function(side){ var e = G.byId[ids[side]]; if(D.bot[side] && e.ctrl !== 'local'){ e.ctrl = 'bot'; e.bot = true; } });
+  setupDuel(picks);
+  if(D.online) Net.sendAll({ t:'start', diff:spec.diff, map:spec.map, ents:ents, duel:{ n:D.n, picks:picks } });
+}
+/* everyone: who chases, the clock, the call */
+function setupDuel(picks){
+  var run = runSide();
+  G.mode = 'duel'; G.duel = { picks:picks, run:run };
+  var chaser = G.byId[duelIds()[1 - run]];
   chaser.it = true; chaser.frozen = TUNE.duelHead;
   G.t = DUEL_T; G.round = D.n + 1;
+  var youRun = run === D.mySide;
   say(youRun ? 'RUN! SURVIVE ' + DUEL_T + ' SECONDS' : 'CATCH THEM!', 1.8);
   beep(youRun ? 660 : 320, .25, 'sawtooth', .05);
 }
 
+/* host and offline: score the duel that just ended */
 function duelOver(survived){
   if(G.gap > 0) return;
-  var g = G.duel, youRun = g.youRun, other = G.byId.cpu;
+  var g = G.duel, run = g.run, chase = 1 - run, ids = duelIds();
   var lasted = Math.min(DUEL_T, DUEL_T - Math.max(0, G.t));
-  if(survived) D.score[youRun ? 0 : 1]++;
-  D.time[youRun ? 0 : 1] += lasted;
-  if(!youRun && !survived) D.tags++;
-  D.coins += G.me.coins;
-  (youRun ? D.ranYou : D.chasedYou).push(g.youIdx);
-  (youRun ? D.chasedCpu : D.ranCpu).push(g.cpuIdx);
-  D.log.push({ youRun:youRun, survived:survived, t:lasted, you:G.me.p.name, them:other.p.name });
+  if(survived) D.score[run]++;
+  D.time[run] += lasted;
+  if(!survived) D.tags[chase]++;
+  D.coins[0] += G.byId[ids[0]].coins; D.coins[1] += G.byId[ids[1]].coins;
+  D.ran[run].push(g.picks[run]); D.chased[chase].push(g.picks[chase]);
+  D.log.push({ run:run, survived:survived, t:lasted, p:[G.byId[ids[0]].p.name, G.byId[ids[1]].p.name] });
   D.n++;
-  var good = youRun === survived;
-  say(youRun ? (survived ? 'SURVIVED! +1' : 'TAGGED!') : (survived ? 'THEY GOT AWAY — +1 THEM' : 'GOT THEM!'), 2);
-  if(good){ beep(523, .2, 'triangle', .07); setTimeout(function(){ beep(784, .3, 'triangle', .07); }, 160); rumble(.3, .6, 200); }
-  else { beep(140, .45, 'sawtooth', .08); rumble(.9, .5, 400); }
-  var runner = youRun ? G.me : other;
-  for(var i = 0; i < 30; i++) G.parts.push({ x:runner.x, y:runner.y, vx:(Math.random() - .5) * 500, vy:(Math.random() - .5) * 500, t:.5 + Math.random() * .4, col: survived ? '#3ec98a' : '#ff4d5e', s:5 });
-  G.shake = survived ? .3 : .8;
+  fxDuelOver(run, survived);
+  emit(['dover', run, survived ? 1 : 0]);
   G.gap = 2.2;
 }
+function fxDuelOver(run, survived){
+  var youRun = run === D.mySide, good = youRun === survived;
+  var them = D.online ? D.names[1 - D.mySide].toUpperCase() : 'THEM';
+  say(youRun ? (survived ? 'SURVIVED! +1' : 'TAGGED!') : (survived ? 'THEY GOT AWAY — +1 ' + them : 'GOT THEM!'), 2);
+  if(good){ beep(523, .2, 'triangle', .07); setTimeout(function(){ beep(784, .3, 'triangle', .07); }, 160); rumble(.3, .6, 200); }
+  else { beep(140, .45, 'sawtooth', .08); rumble(.9, .5, 400); }
+  var runner = G.byId[duelIds()[run]];
+  if(runner) for(var i = 0; i < 30; i++) G.parts.push({ x:runner.x, y:runner.y, vx:(Math.random() - .5) * 500, vy:(Math.random() - .5) * 500, t:.5 + Math.random() * .4, col: survived ? '#3ec98a' : '#ff4d5e', s:5 });
+  G.shake = survived ? .3 : .8;
+}
+function duelDone(){
+  if(D.online) Net.sendAll(duelState('dend'));
+  duelFinish();
+}
 
+/* everyone: the result, from this screen's side */
 function duelFinish(){
-  G.phase = 'over';
-  var d = DIFF[S.diff], win = D.score[0] > D.score[1] || (D.score[0] === D.score[1] && D.time[0] > D.time[1]);
-  var tie = D.score[0] === D.score[1], lines = [], total = 0;
+  G.phase = 'over'; G.menuOpen = false;
+  $('duelModal').classList.remove('on'); $('paused').classList.remove('on'); $('touch').classList.remove('on');
+  var me = D.mySide, o = 1 - me, d = D.online ? ONLINE : DIFF[D.diff];
+  var win = D.score[me] > D.score[o] || (D.score[me] === D.score[o] && D.time[me] > D.time[o]);
+  var tie = D.score[me] === D.score[o], lines = [], total = 0;
   if(win){ lines.push(['Winner bonus', d.win]); total += d.win; }
-  var pts = Math.round(D.score[0] * 40 * d.mult); if(pts){ lines.push(['Points (' + D.score[0] + ')', pts]); total += pts; }
-  var tg = Math.round(D.tags * 15 * d.mult); if(tg){ lines.push(['Catches (' + D.tags + ')', tg]); total += tg; }
-  if(D.coins){ lines.push(['Coins picked up', D.coins]); total += D.coins; }
+  var pts = Math.round(D.score[me] * 40 * d.mult); if(pts){ lines.push(['Points (' + D.score[me] + ')', pts]); total += pts; }
+  var tg = Math.round(D.tags[me] * 15 * d.mult); if(tg){ lines.push(['Catches (' + D.tags[me] + ')', tg]); total += tg; }
+  if(D.coins[me]){ lines.push(['Coins picked up', D.coins[me]]); total += D.coins[me]; }
   if(!total){ lines.push(['Turning up', 10]); total = 10; }
-  S.coins += total; S.games++; S.tags += D.tags; if(win){ S.wins++; S.duelWins = (S.duelWins || 0) + 1; }
+  S.coins += total; S.games++; S.tags += D.tags[me]; if(win){ S.wins++; S.duelWins = (S.duelWins || 0) + 1; }
+  if(D.online){ S.onGames = (S.onGames || 0) + 1; if(win) S.onWins = (S.onWins || 0) + 1; }
   save();
+  var themU = D.online ? esc(D.names[o]).toUpperCase() : 'THEM';
   $('resBody').innerHTML =
     '<div class="big" style="color:' + (win ? 'var(--amber)' : 'var(--red)') + '">' + (win ? 'YOUR TEAM WINS!' : 'YOUR TEAM LOSES') + '</div>' +
-    '<div class="dscore big2"><span>YOU <b>' + D.score[0] + '</b></span><em>' + d.name + ' · ' + MAPS[S.map].name + '</em><span><b>' + D.score[1] + '</b> THEM</span></div>' +
-    (tie ? '<p class="sub" style="margin:6px 0 0">Level on points, so it went to time survived: ' + D.time[0].toFixed(1) + 's to ' + D.time[1].toFixed(1) + 's.</p>' : '') +
+    '<div class="dscore big2"><span>YOU <b>' + D.score[me] + '</b></span><em>' + (D.online ? 'Online' : d.name) + ' · ' + MAPS[D.map].name + '</em><span><b>' + D.score[o] + '</b> ' + themU + '</span></div>' +
+    (tie ? '<p class="sub" style="margin:6px 0 0">Level on points, so it went to time survived: ' + D.time[me].toFixed(1) + 's to ' + D.time[o].toFixed(1) + 's.</p>' : '') +
     '<div class="lines stand">' + D.log.map(function(l, i){
-      return '<div class="' + (l.youRun === l.survived ? 'mine' : '') + '"><span>' + (i + 1) + '. ' + (l.youRun ? esc(l.you) + ' ran from ' + esc(l.them) : esc(l.you) + ' chased ' + esc(l.them)) + '</span><span>' +
+      var mine = l.run === me, good = mine === l.survived;
+      return '<div class="' + (good ? 'mine' : '') + '"><span>' + (i + 1) + '. ' + esc(l.p[me]) + (mine ? ' ran from ' : ' chased ') + esc(l.p[o]) + '</span><span>' +
         (l.survived ? 'got away' : 'caught ' + l.t.toFixed(1) + 's') + '</span></div>';
     }).join('') + '</div>' +
     '<div class="lines">' + lines.map(function(l){ return '<div><span>' + l[0] + '</span><span>+' + l[1] + '</span></div>'; }).join('') +
     '<div class="tot"><span>Total</span><span>+' + total + '</span></div></div>' +
     '<div class="coins" style="margin-bottom:18px"><i class="coin"></i><span class="coinN">' + S.coins.toLocaleString() + '</span></div>' +
-    '<div class="menu" style="margin:0 auto"><button class="btn hot" id="duelAgain" data-pad-default>Play Again</button>' +
-    '<button class="btn" id="duelTeam">Change Team</button><button class="btn gold" id="resShop">Open Packs</button><button class="btn" id="resHome">Menu</button></div>';
+    (D.online
+      ? '<div class="menu" style="margin:0 auto"><button class="btn hot" id="lobbyBtn" data-pad-default>Back to Lobby</button>' +
+        '<button class="btn" id="duelTeam">Change Team</button><button class="btn gold" id="resShop">Open Packs</button><button class="btn" id="leaveBtn">Leave Online</button></div>'
+      : '<div class="menu" style="margin:0 auto"><button class="btn hot" id="duelAgain" data-pad-default>Play Again</button>' +
+        '<button class="btn" id="duelTeam">Change Team</button><button class="btn gold" id="resShop">Open Packs</button><button class="btn" id="resHome">Menu</button></div>');
   D = null;
   show('result');
-  $('duelAgain').onclick = startDuel;
+  if($('duelAgain')) $('duelAgain').onclick = startDuel;
+  if($('resHome')) $('resHome').onclick = function(){ show('home'); };
+  if($('lobbyBtn')) $('lobbyBtn').onclick = function(){ show(ON ? 'online' : 'home'); };
+  if($('leaveBtn')) $('leaveBtn').onclick = function(){ leaveOnline(); show('home'); };
   $('duelTeam').onclick = function(){ show('duel'); };
   $('resShop').onclick = function(){ show('shop'); };
-  $('resHome').onclick = function(){ show('home'); };
+  if(ON && ON.host) lobbyChanged();
 }
-$('duelStart').onclick = startDuel;
 
 /* =========================================================== online === */
 /* Browser to browser, the way Side Pot and Outpost Zero do it: the PeerJS
@@ -1771,26 +1892,33 @@ function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { '&':
 function cleanNick(s){ s = String(s || '').replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); return s || 'Player'; }
 function cleanLv(lv){ var o = {}; STATS.forEach(function(st){ var v = lv && +lv[st[0]]; o[st[0]] = Math.max(0, Math.min(MAXLV, Math.floor(v) || 0)); }); return o; }
 function clamp1(v){ v = +v; return v > 1 ? 1 : v < -1 ? -1 : (v || 0); }
-function myEntry(id){ return { id:id, nick:S.nick, pid:S.active, lv:S.owned[S.active] }; }
-function inMatch(){ return !!G.net && (G.phase === 'play' || G.phase === 'pause'); }
+function myEntry(id){ return { id:id, nick:S.nick, pid:S.active, lv:S.owned[S.active], team:myTeam() }; }
+function cleanTeam(t){
+  var out = [], seen = {};
+  (Array.isArray(t) ? t : []).slice(0, 3).forEach(function(x){ if(x && BYID[x.pid] && !seen[x.pid]){ seen[x.pid] = 1; out.push({ pid:x.pid, lv:cleanLv(x.lv) }); } });
+  return out;
+}
+function inMatch(){ return !!G.net && (G.phase === 'play' || G.phase === 'pause' || G.phase === 'pick'); }
 
-function lobbyMsg(){ return { t:'lobby', code:ON.code, players:ON.players, bots:ON.bots, diff:ON.diff, map:ON.map, inMatch: G.net === 'host' && inMatch() }; }
+function lobbyMsg(){ return { t:'lobby', code:ON.code, mode:ON.mode, players:ON.players, bots:ON.bots, diff:ON.diff, map:ON.map, inMatch: G.net === 'host' && inMatch() }; }
 function lobbyChanged(){ if(!ON || !ON.host) return; ON.inMatch = G.net === 'host' && inMatch(); Net.sendAll(lobbyMsg()); if($('online').classList.contains('on')) drawOnline(); }
 
 function onHostMsg(id, d){
   if(!ON || !ON.host) return;
   if(d.t === 'hello'){
     if(ON.players.length >= MAX_HUMANS){ Net.sendTo(id, { t:'full' }); setTimeout(function(){ Net.kick(id); }, 400); return; }
-    var p = { id:id, nick:cleanNick(d.nick), pid: BYID[d.pid] ? d.pid : 'p0', lv: cleanLv(d.lv) };
+    var p = { id:id, nick:cleanNick(d.nick), pid: BYID[d.pid] ? d.pid : 'p0', lv: cleanLv(d.lv), team: cleanTeam(d.team) };
     ON.players = ON.players.filter(function(o){ return o.id !== id; }).concat([p]);
     Net.sendTo(id, { t:'welcome', id:id });
     toast(p.nick + ' joined');
     lobbyChanged();
   } else if(d.t === 'card'){
-    ON.players.forEach(function(p){ if(p.id === id && !inMatch() && BYID[d.pid]){ p.pid = d.pid; p.lv = cleanLv(d.lv); } });
+    ON.players.forEach(function(p){ if(p.id === id && !inMatch() && BYID[d.pid]){ p.pid = d.pid; p.lv = cleanLv(d.lv); p.team = cleanTeam(d.team); } });
     lobbyChanged();
   } else if(d.t === 'in'){
     if(G.net === 'host') G.inputs[id] = { dx:clamp1(d.dx), dy:clamp1(d.dy), sp:!!d.sp, ab:d.ab | 0 };
+  } else if(d.t === 'dchoose'){
+    if(D && D.online){ var side = D.ids.indexOf(id); if(side >= 0) duelChoose(side, d.i | 0); }
   }
 }
 function onLeave(id){
@@ -1798,6 +1926,8 @@ function onLeave(id){
   ON.players = ON.players.filter(function(p){ if(p.id === id){ toast(p.nick + ' left'); return false; } return true; });
   /* a player who drops out mid-match is handed to a bot rather than vanishing */
   if(G.net === 'host' && G.byId && G.byId[id]){ var e = G.byId[id]; e.ctrl = 'bot'; e.bot = true; }
+  /* in a Team Duel the computer takes over their picks too */
+  if(D && D.online){ var side = D.ids.indexOf(id); if(side >= 0){ D.bot[side] = true; if(G.phase === 'pick' && pickingSide() === side) duelTurn(); } }
   lobbyChanged();
 }
 function onClientMsg(d){
@@ -1805,15 +1935,32 @@ function onClientMsg(d){
   if(d.t === 'welcome'){ ON.myId = d.id; }
   else if(d.t === 'full'){ leaveOnline(); toast('That match is full.'); show('online'); }
   else if(d.t === 'lobby'){
-    ON.players = d.players || []; ON.bots = d.bots; ON.diff = d.diff; ON.map = d.map; ON.inMatch = d.inMatch;
+    ON.players = d.players || []; ON.mode = d.mode || 'ffa'; ON.bots = d.bots; ON.diff = d.diff; ON.map = d.map; ON.inMatch = d.inMatch;
     if($('online').classList.contains('on')) drawOnline();
   }
-  else if(d.t === 'start'){ if(ON.myId && d.ents.some(function(e){ return e.id === ON.myId; })){ buildMatch(d, ON.myId, 'client'); } }
+  else if(d.t === 'start'){
+    if(ON.myId && d.ents.some(function(e){ return e.id === ON.myId; })){
+      if(d.duel && !D) return;
+      $('duelModal').classList.remove('on');
+      buildMatch(d, ON.myId, 'client');
+      if(d.duel){ D.n = d.duel.n; setupDuel(d.duel.picks); }
+    }
+  }
+  else if(d.t === 'dpick' || d.t === 'dend'){
+    if(!ON.myId || d.ids.indexOf(ON.myId) < 0) return;
+    D = d; D.online = true; D.mySide = d.ids.indexOf(ON.myId); D.bot = [false, false];
+    if(d.t === 'dend'){ duelFinish(); return; }
+    if(!G.net || !G.map){ G = { phase:'pick', net:'client', map:MAPS[d.map], ents:[], parts:[], pickups:[], msgT:0, shake:0 }; }
+    G.phase = 'pick'; G.menuOpen = false; $('paused').classList.remove('on'); $('touch').classList.remove('on');
+    if(!$('play').classList.contains('on')){ show('play'); resize(); }
+    drawPick();
+  }
   else if(d.t === 's'){ if(G.net === 'client' && G.phase === 'play') applySnap(d); }
   else if(d.t === 'end'){ if(G.net === 'client' && G.phase === 'play') endOnline(d.res); }
 }
 function onDrop(){
-  var playing = G.phase === 'play';
+  var playing = G.phase === 'play' || G.phase === 'pick';
+  $('duelModal').classList.remove('on'); D = null;
   leaveOnline();
   if(playing){ G.phase = 'menu'; $('paused').classList.remove('on'); $('touch').classList.remove('on'); }
   toast('Lost the connection to the host.');
@@ -1825,7 +1972,7 @@ function hostOnline(){
   S.nick = cleanNick($('nick').value); save();
   onStatus('Opening a match…');
   Net.host(function(code){
-    ON = { host:true, myId:'h', code:code, players:[myEntry('h')], bots: S.onBots == null ? 2 : S.onBots, diff: S.onDiff || 0, map: S.map || 0, inMatch:false };
+    ON = { host:true, myId:'h', code:code, mode:'ffa', players:[myEntry('h')], bots: S.onBots == null ? 2 : S.onBots, diff: S.onDiff || 0, map: S.map || 0, inMatch:false };
     drawOnline();
   }, function(msg){ onStatus(msg); });
 }
@@ -1835,13 +1982,25 @@ function joinOnline(){
   if(code.length !== 4){ onStatus('Match codes are four letters.'); return; }
   onStatus('Connecting to ' + code + '…');
   Net.join(code, function(){
-    ON = { host:false, myId:null, code:code, players:[], bots:0, diff:0, map:0, inMatch:false };
-    Net.sendHost({ t:'hello', nick:S.nick, pid:S.active, lv:S.owned[S.active] });
+    ON = { host:false, myId:null, code:code, mode:'ffa', players:[], bots:0, diff:0, map:0, inMatch:false };
+    Net.sendHost({ t:'hello', nick:S.nick, pid:S.active, lv:S.owned[S.active], team:myTeam() });
     drawOnline();
   }, function(msg){ onStatus(msg); });
 }
+function duelProblem(){
+  if(ON.players.length < 2) return 'Team Duel needs a friend. Give them the code.';
+  if(ON.players.length > 2) return 'Team Duel is one against one. Only two people can be in the lobby.';
+  var short = ON.players.filter(function(p){ return !p.team || p.team.length < 3; })[0];
+  if(short) return (short.id === ON.myId ? 'You need' : esc(short.nick) + ' needs') + ' three players in their team.';
+  return '';
+}
 function hostStart(){
   if(!ON || !ON.host) return;
+  if(ON.mode === 'duel'){
+    ON.players[0] = myEntry('h');
+    var why = duelProblem(); if(why){ toast(why); return; }
+    hostDuelStart(); return;
+  }
   var total = ON.players.length + ON.bots;
   if(total < 2){ toast('Add a bot or wait for a friend to join.'); return; }
   ON.players[0] = myEntry('h');
@@ -1894,6 +2053,7 @@ function applySnap(d){
     else if(ev[0] === 'tag') fxTag(b[ev[1]], b[ev[2]]);
     else if(ev[0] === 'boom') fxBoom(b[ev[1]], ev[2], b[ev[3]]);
     else if(ev[0] === 'pick') fxPick(ev[1], ev[2], ev[3], b[ev[4]]);
+    else if(ev[0] === 'dover'){ if(D){ if(ev[2]) D.score[ev[1]]++; fxDuelOver(ev[1], !!ev[2]); } }
     else if(ev[0] === 'ab'){
       if(b[ev[1]] !== G.me) fxAbility(b[ev[1]], ev[2], ev[3]);
       if(ev[2] === 'shove' && ev[3]) ev[3].forEach(function(k){ if(b[k[0]] === G.me){ G.me.vx = k[1]; G.me.vy = k[2]; G.me.knock = .3; } });
@@ -1945,15 +2105,28 @@ function drawOnline(){
     $('codeIn').onkeydown = function(e){ if(e.key === 'Enter') joinOnline(); };
     return;
   }
-  var host = ON.host, total = ON.players.length + ON.bots;
+  var host = ON.host, total = ON.players.length + ON.bots, duel = ON.mode === 'duel';
   var plist = ON.players.map(function(pl){
     var c = BYID[pl.pid] || PLAYERS[0], o = ovr(eff(c, pl.lv));
+    var team = (pl.team || []).map(function(t){ var q = BYID[t.pid]; return q ? q.name + ' ' + ovr(eff(q, t.lv)) : '?'; }).join(' · ');
     return '<div class="pl"><span class="dot" style="background:' + c.color + ';border-color:' + RAR[c.rar].col + '">' + c.init + '</span>' +
-      '<span class="nm">' + esc(pl.nick) + (pl.id === 'h' ? ' <small>HOST</small>' : '') + (pl.id === ON.myId ? ' <small class="you">YOU</small>' : '') + '</span>' +
-      '<span class="cd">' + c.name + ' · ' + o + '</span></div>';
+      '<span class="nm">' + esc(pl.nick) + (pl.id === 'h' ? ' <small>HOST</small>' : '') + (pl.id === ON.myId ? ' <small class="you">YOU</small>' : '') +
+      (duel ? '<span class="tm">' + (team || 'No team yet') + ((pl.team || []).length < 3 ? ' — needs three' : '') + '</span>' : '') + '</span>' +
+      (duel ? '' : '<span class="cd">' + c.name + ' · ' + o + '</span>') + '</div>';
   }).join('');
-  if(ON.bots) plist += '<div class="pl bots"><span class="dot">B</span><span class="nm">' + ON.bots + ' bot' + (ON.bots === 1 ? '' : 's') + '</span><span class="cd">' + DIFF[ON.diff].name + '</span></div>';
-  var settings = host
+  if(ON.bots && !duel) plist += '<div class="pl bots"><span class="dot">B</span><span class="nm">' + ON.bots + ' bot' + (ON.bots === 1 ? '' : 's') + '</span><span class="cd">' + DIFF[ON.diff].name + '</span></div>';
+  var modeRow = host
+    ? '<label class="lab">Mode</label><div class="seg"><button class="btn sm' + (duel ? '' : ' sel') + '" data-mode="ffa">Free-for-all</button><button class="btn sm' + (duel ? ' sel' : '') + '" data-mode="duel">Team Duel</button></div>'
+    : '<label class="lab">Mode</label><p class="sub" style="margin:0">' + (duel ? 'Team Duel — your team of three against the host\'s' : 'Free-for-all') + '</p>';
+  var teamRow = duel ? '<div class="row" style="margin:12px 0 0"><button class="btn sm" id="teamBtn">Change my team</button></div>' : '';
+  var why = duel && host ? duelProblem() : '';
+  var settings = duel
+    ? (host
+      ? '<label class="lab">Arena</label><div class="seg">' + MAPS.map(function(m, i){ return '<button class="btn sm' + (ON.map === i ? ' sel' : '') + '" data-om="' + i + '">' + m.name + '</button>'; }).join('') + '</div>' +
+        (why ? '<p class="sub" style="text-align:center;margin:14px 0 0;color:var(--amber)">' + why + '</p>' : '') +
+        '<div class="row" style="justify-content:center;margin-top:18px"><button class="btn hot" id="goBtn" data-pad-default style="font-size:30px;padding:14px 40px"' + (why ? ' disabled' : '') + '>' + (ON.inMatch ? 'Duel running…' : 'Start Duel') + '</button></div>'
+      : '<p class="sub" style="text-align:center;margin:14px 0 0">' + (ON.inMatch ? 'A duel is already running.' : 'Waiting for the host to start the duel…') + '<br>' + MAPS[ON.map].name + '</p>')
+    : host
     ? '<label class="lab">Bots</label><div class="seg"><button class="btn sm" id="botMinus" aria-label="Fewer bots">&minus;</button><span class="botn">' + ON.bots + '</span><button class="btn sm" id="botPlus" aria-label="More bots">+</button></div>' +
       '<label class="lab">Bot skill</label><div class="seg">' + DIFF.map(function(d, i){ return '<button class="btn sm' + (ON.diff === i ? ' sel' : '') + '" data-od="' + i + '">' + d.name + '</button>'; }).join('') + '</div>' +
       '<label class="lab">Arena</label><div class="seg">' + MAPS.map(function(m, i){ return '<button class="btn sm' + (ON.map === i ? ' sel' : '') + '" data-om="' + i + '">' + m.name + '</button>'; }).join('') + '</div>' +
@@ -1963,13 +2136,15 @@ function drawOnline(){
   b.innerHTML =
     '<div class="panel opanel" style="text-align:center"><label class="lab">Match code</label><div class="codebig">' + esc(ON.code || '') + '</div>' +
     '<p class="sub" style="margin:4px 0 0">' + (host ? 'Friends pick Play Online, then type this code under Join a friend.' : 'Connected.') + '</p></div>' +
-    '<div class="panel opanel"><label class="lab">Players ' + ON.players.length + '/' + MAX_HUMANS + '</label><div class="plist">' + plist + '</div>' + settings + '</div>' +
+    '<div class="panel opanel"><label class="lab">Players ' + ON.players.length + '/' + (duel ? 2 : MAX_HUMANS) + '</label><div class="plist">' + plist + '</div>' + teamRow + modeRow + settings + '</div>' +
     '<div class="row" style="justify-content:center"><button class="btn" id="leaveLobby">' + (host ? 'Close Match' : 'Leave Match') + '</button></div>' +
     '<p class="sub" id="onStatus" style="text-align:center"></p>';
   $('leaveLobby').onclick = function(){ leaveOnline(); drawOnline(); };
+  if($('teamBtn')) $('teamBtn').onclick = function(){ show('duel'); };
+  if(host) b.querySelectorAll('[data-mode]').forEach(function(x){ x.onclick = function(){ if(ON.inMatch) return; ON.mode = x.dataset.mode; lobbyChanged(); }; });
   if(host){
-    $('botMinus').onclick = function(){ ON.bots = Math.max(0, ON.bots - 1); S.onBots = ON.bots; save(); lobbyChanged(); };
-    $('botPlus').onclick = function(){ ON.bots = Math.min(7, 14 - ON.players.length, ON.bots + 1); S.onBots = ON.bots; save(); lobbyChanged(); };
+    if($('botMinus')) $('botMinus').onclick = function(){ ON.bots = Math.max(0, ON.bots - 1); S.onBots = ON.bots; save(); lobbyChanged(); };
+    if($('botPlus')) $('botPlus').onclick = function(){ ON.bots = Math.min(7, 14 - ON.players.length, ON.bots + 1); S.onBots = ON.bots; save(); lobbyChanged(); };
     b.querySelectorAll('[data-od]').forEach(function(x){ x.onclick = function(){ ON.diff = +x.dataset.od; S.onDiff = ON.diff; save(); lobbyChanged(); }; });
     b.querySelectorAll('[data-om]').forEach(function(x){ x.onclick = function(){ ON.map = +x.dataset.om; lobbyChanged(); }; });
     $('goBtn').onclick = function(){ if(!ON.inMatch) hostStart(); };
@@ -2070,7 +2245,7 @@ function draw(now){
   ctx.fillText(secs.toFixed(1), cw / 2, 32);
   ctx.font = '16px "Bebas Neue",sans-serif'; ctx.fillStyle = '#8ea3b9';
   ctx.textAlign = 'left';
-  if(G.mode === 'duel' && D) ctx.fillText('DUEL ' + G.round + '/' + DUEL_N + '  ·  YOU ' + D.score[0] + ' – ' + D.score[1] + ' THEM', 14, 22);
+  if(G.mode === 'duel' && D) ctx.fillText('DUEL ' + G.round + '/' + DUEL_N + '  ·  YOU ' + D.score[D.mySide] + ' – ' + D.score[1 - D.mySide] + ' ' + (D.online ? D.names[1 - D.mySide].toUpperCase() : 'THEM'), 14, 22);
   else ctx.fillText('ROUND ' + G.round + '  ·  ' + aliveN + ' LEFT', 14, 22);
   ctx.fillStyle = '#ffc43d'; ctx.fillText(G.net ? 'ONLINE ' + ((ON && ON.code) || '') + '  ·  ' + me.tags + ' TAGS' : '+' + me.coins + ' COINS  ·  ' + me.tags + ' TAGS', 14, 44);
   /* my bars */
